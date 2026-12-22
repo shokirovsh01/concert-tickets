@@ -3,60 +3,72 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#080819" />
+    <meta name="theme-color" content="#efeef6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#100d1d" media="(prefers-color-scheme: dark)" />
     <meta
       name="description"
       content="Осмотрите концертный зал, выберите место и забронируйте билет на «Ночной импульс»."
     />
     <title>Ритм · Ночной импульс</title>
     <link rel="icon" href="/static/ritm.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/static/concert.css?v=3" />
-    <script src="/static/booking.js?v=3" type="module"></script>
+    <link rel="stylesheet" href="/static/concert.css?v=4" />
+    <script src="/static/booking.js?v=4" type="module"></script>
   </head>
-  <body>
+  <body data-tab="home">
     <header>
-      <a class="brand" href="/" aria-label="Ритм — билеты"
-        ><img src="/static/ritm.svg" width="34" height="34" alt="" />Ритм</a
+      <a class="brand" href="/#/" aria-label="Ритм, на афишу"
+        ><svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M3 14v5m6-11v16m7-21v26m7-20v14m6-10v6" /></svg
+        >Ритм</a
       >
-      <div class="toolbar">
-        <div class="live" role="status" id="live">Подключение…</div>
-        <a id="walletLink" class="wallet-link" href="/wallet" referrerpolicy="no-referrer">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M20 10V8a2 2 0 0 0-2-2H5a2 2 0 0 1-.3-4h12M3 4v15a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2"
-            />
-            <path d="M22 10h-5a3.5 3.5 0 0 0 0 7h5zM17 13.5h.1" />
-          </svg>
-          Кошелёк
-        </a>
-        <a id="backLink" class="wallet-link" href="/" hidden
-          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>К
-          билетам</a
-        >
-      </div>
+      <div class="live" role="status" id="live">Подключение…</div>
     </header>
     <main>
-      <div id="concert">
-        <div class="caption">
-          <div>
-            <div class="eyebrow">Живой концерт</div>
+      <section id="home" class="tab">
+        <div class="poster">
+          <svg class="art" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff7ba" />
+                <stop offset="0.5" stop-color="#ffac59" />
+                <stop offset="1" stop-color="#ff2475" />
+              </linearGradient>
+            </defs>
+            <circle cx="390" cy="215" r="150" fill="url(#sun)" />
+            <g id="waves"></g>
+          </svg>
+          <div class="posterText">
             <h1>Ночной импульс</h1>
-            <p id="terms">100 сомони за место</p>
+            <p>Живой концерт электронной музыки</p>
+            <a class="primary" id="choose" href="/#/hall">Выбрать место</a>
           </div>
+        </div>
+        <div class="facts">
+          <a class="tile violet" href="/#/hall">
+            <strong id="freeCount">…</strong>
+            <span id="freeLabel">мест свободно</span>
+          </a>
+          <div class="tile">
+            <strong>100 сомони</strong>
+            <span id="terms">любое место в зале</span>
+          </div>
+          <div class="tile steps">
+            <h2>Как купить билет</h2>
+            <ol>
+              <li>Выберите кресло в 3D-зале или на схеме</li>
+              <li>Забронируйте его, и начнётся отсчёт на оплату</li>
+              <li>Оплатите до конца отсчёта. Если деньги придут позже, вернём всю сумму</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="concert" class="tab" hidden>
+        <div class="caption">
+          <h1>Зал</h1>
           <div class="views" role="group" aria-label="Режим выбора места">
-            <button id="space" aria-pressed="true" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" /></svg
-              >3D-зал
-            </button>
-            <button id="plan" aria-pressed="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="3" y="3" width="7" height="7" rx="2" />
-                <rect x="14" y="3" width="7" height="7" rx="2" />
-                <rect x="3" y="14" width="7" height="7" rx="2" />
-                <rect x="14" y="14" width="7" height="7" rx="2" /></svg
-              >Схема
-            </button>
+            <button id="space" aria-pressed="true" disabled>3D-зал</button>
+            <button id="plan" aria-pressed="false">Схема</button>
           </div>
         </div>
         <div id="auditorium">
@@ -65,10 +77,10 @@
             aria-label="Интерактивный 3D-зал. Для выбора с клавиатуры переключитесь на схему."
           ></canvas>
           <div id="loading" role="status">Открываем зал…</div>
-          <section id="map" aria-label="Схема зала" hidden>
-            <div class="stage">СЦЕНА</div>
+          <div id="map" role="region" aria-label="Схема зала" hidden>
+            <div class="stage">Сцена</div>
             <div id="hall" role="group" aria-label="Места в зале"></div>
-          </section>
+          </div>
           <div class="roomTools">
             <button id="view" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -93,23 +105,18 @@
           <div class="legend"><span>Свободно</span><span>Занято</span><span>Ваше место</span></div>
           <span id="available"></span>
         </div>
-      </div>
-      <section id="walletPanel" hidden>
-        <div class="walletArt" aria-hidden="true">
-          <div class="pass">
-            <img src="/static/ritm.svg" width="42" height="42" alt="" /><strong>Ритм</strong
-            ><span>Ночной импульс</span>
-          </div>
-        </div>
-        <div class="walletText">
-          <div class="eyebrow">Кошелёк</div>
-          <h1>Сервис пока не подключён</h1>
-          <p id="walletInfo">Проверяем состояние билета…</p>
-        </div>
       </section>
-      <aside id="ticket" aria-label="Ваш билет">
+
+      <section id="walletPanel" class="tab" hidden>
+        <h1>Кошелёк пока не подключён</h1>
+        <p id="walletInfo">Проверяем состояние билета…</p>
+        <a class="primary" href="/#/hall">К выбору мест</a>
+      </section>
+
+      <h1 id="ticketTitle" hidden>Ваш билет</h1>
+      <aside id="ticket" aria-label="Ваш билет" hidden>
         <div class="selection">
-          <div class="eyebrow" id="heading">Партер</div>
+          <div id="heading">Партер</div>
           <strong id="number" aria-live="polite">Выберите место</strong>
         </div>
         <div id="countdown" hidden>
@@ -125,12 +132,53 @@
         <div class="total">
           <span id="priceLabel">1 билет</span><strong id="price">100 сомони</strong>
         </div>
-        <button id="action" disabled>Забронировать</button>
+        <button id="action" class="primary" disabled>Забронировать</button>
         <div class="message">
           <span role="status" id="note"></span><button id="retry" hidden>Обновить</button>
+        </div>
+        <div id="receipt" hidden>
+          <span>Номер брони</span><code id="bookingId"></code>
         </div>
       </aside>
       <noscript>Включите JavaScript, чтобы выбрать место и забронировать билет.</noscript>
     </main>
+
+    <nav class="tabbar" aria-label="Разделы">
+      <a href="/#/" data-tab="home" aria-label="Афиша" title="Афиша">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5.2v-5.6a2.8 2.8 0 0 0-5.6 0V21H4a1 1 0 0 1-1-1z" />
+        </svg>
+      </a>
+      <a href="/#/hall" data-tab="hall" aria-label="Зал" title="Зал">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 11V6.5A3.5 3.5 0 0 1 9.5 3h5A3.5 3.5 0 0 1 18 6.500V11" />
+          <path
+            d="M5 10a2.2 2.2 0 0 1 2.2 2.200V14h9.600v-1.800A2.2 2.2 0 1 1 20 14.200V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.800A2.2 2.2 0 0 1 5 10ZM7 19v2M17 19v2"
+          />
+        </svg>
+      </a>
+      <a href="/#/ticket" data-tab="ticket" aria-label="Билет" title="Билет" id="ticketTab">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M4 5h16a1 1 0 0 1 1 1v3.300a2.8 2.8 0 0 0 0 5.400V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3.300a2.8 2.8 0 0 0 0-5.400V6a1 1 0 0 1 1-1Z"
+          />
+          <path class="cut" d="M14.5 8.500v1m0 2v1m0 2v1" />
+        </svg>
+        <i id="badge" hidden></i>
+      </a>
+      <a
+        href="/wallet"
+        data-tab="wallet"
+        aria-label="Кошелёк"
+        title="Кошелёк"
+        id="walletLink"
+        referrerpolicy="no-referrer"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 7V5a2 2 0 0 0-2-2H5.500a2.5 2.5 0 0 0 0 4H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5" />
+          <path class="cut" d="M16.5 14h.100" />
+        </svg>
+      </a>
+    </nav>
   </body>
 </html>

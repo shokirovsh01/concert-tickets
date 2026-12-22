@@ -2,7 +2,11 @@ const el = (id) => document.getElementById(id);
 const wallet = location.pathname === '/wallet';
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const bookingKey = 'ritm.booking',
-  pickKey = 'ritm.seat';
+  pickKey = 'ritm.seat',
+  payKey = 'ritm.paying';
+// После 202 ждём подтверждения, затем разрешаем повтор: сервер не создаст второй
+// платёж, пока первый не отклонён.
+const PAY_WAIT = 12000;
 let seats = [],
   booking = null,
   ticket = null,
@@ -11,7 +15,7 @@ let seats = [],
   online = false,
   busy = false;
 let canPay = false,
-  pending = false,
+  payingSince = 0,
   refreshing = false,
   queued = false,
   notice = '',
@@ -22,7 +26,8 @@ let scene = null,
   map = false,
   preview = false,
   animate = !motion.matches,
-  lastDeadline = null;
+  lastDeadline = null,
+  tab = wallet ? 'wallet' : 'home';
 
 // A draft seat belongs to this tab only. Revalidate both IDs before displaying them.
 function readStorage() {
@@ -52,11 +57,58 @@ function remember(value) {
   } catch {}
 }
 readStorage();
-el('concert').hidden = wallet;
-el('walletPanel').hidden = !wallet;
-el('walletLink').hidden = wallet;
-el('backLink').hidden = !wallet;
-if (wallet) document.title = 'Ритм · Кошелёк';
+try {
+  const [id, since] = (sessionStorage.getItem(payKey) || '').split(' ');
+  if (saved && id === saved) payingSince = Number(since) || 0;
+} catch {}
+function waitForPayment(since) {
+  payingSince = since;
+  try {
+    if (since) sessionStorage.setItem(payKey, saved + ' ' + since);
+    else sessionStorage.removeItem(payKey);
+  } catch {}
+}
+const waiting = () => payingSince > 0 && Date.now() - payingSince < PAY_WAIT;
+
+const titles = { home: 'Ночной импульс', hall: 'Зал', ticket: 'Билет', wallet: 'Кошелёк' };
+function openTab() {
+  const name = location.hash.replace(/^#\//, '');
+  const next = wallet && !name ? 'wallet' : name in titles ? name : 'home';
+  if (wallet && next !== 'wallet') {
+    location.replace('/' + location.hash);
+    return;
+  }
+  const changed = next !== tab;
+  tab = next;
+  document.body.dataset.tab = tab;
+  document.title = 'Ритм · ' + titles[tab];
+  el('home').hidden = tab !== 'home';
+  el('concert').hidden = tab !== 'hall';
+  el('walletPanel').hidden = tab !== 'wallet';
+  el('ticketTitle').hidden = tab !== 'ticket';
+  el('ticket').hidden = tab === 'home' || tab === 'wallet';
+  for (const link of document.querySelectorAll('.tabbar a')) {
+    if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  if (changed) scrollTo(0, 0);
+  render();
+}
+function go(name) {
+  location.hash = '#/' + name;
+}
+// Волны с экрана сцены: тот же рисунок, что покупатель увидит в 3D-зале.
+el('waves').innerHTML = Array.from({ length: 22 }, (_, n) => {
+  let d = 'M-10 530';
+  for (let x = -10; x <= 610; x += 10)
+    d +=
+      'L' +
+      x +
+      ' ' +
+      (290 + Math.sin(x * 0.017 + n * 0.09) * 34 + 42 * Math.cos(x * 0.009) + n * 11).toFixed(1);
+  const color = 'hsl(' + (290 - n * 2) + ' 90% ' + (72 - n * 1.5) + '%)';
+  return '<path d="' + d + 'L610 530Z" stroke="' + color + '"/>';
+}).join('');
 el('walletLink').onclick = (e) => {
   if (busy) e.preventDefault();
 };
@@ -130,7 +182,7 @@ function showHall() {
   el('motionIcon').setAttribute('d', animate ? 'M8 5v14M16 5v14' : 'M6 4v16l13-8z');
   if (useMap || preview) hover(null);
   const ids = new Set(seats.filter((s) => s.status === 'free').map((s) => s.id));
-  if (scene) scene.set({ ids, chosen, fromSeat: preview, hidden: useMap, animate, selectable: canChoose() });
+  if (scene) scene.set({ ids, chosen, fromSeat: preview, hidden: useMap || tab !== 'hall', animate, selectable: canChoose() });
   const hall = el('hall');
   if (hall.children.length !== seats.length)
     hall.replaceChildren(
@@ -153,9 +205,8 @@ function showHall() {
       'Ряд ' + row(s.id) + ', место ' + s.id + (blocked ? ', занято' : ', свободно'),
     );
   });
-  el('available').textContent = online
-    ? 'Свободно ' + seats.filter((s) => s.status === 'free').length + ' из ' + seats.length
-    : '';
+  el('available').textContent = online ? 'Свободно ' + ids.size + ' из ' + seats.length : '';
+  el('freeCount').textContent = online ? ids.size + ' из ' + seats.length : '…';
 }
 function unavailable() {
   scene = null;
@@ -235,14 +286,18 @@ function tick() {
   }
 }
 function priceTerms() {
-  if (!rentalSeconds) return '100 сомони за место';
+  if (!rentalSeconds) return 'любое место в зале';
   const minutes = rentalSeconds / 60;
   const unit = Number.isInteger(minutes) ? minutes + ' мин' : rentalSeconds + ' сек';
-  return '100 сомони · Аренда на ' + unit;
+  return 'любое место, аренда на ' + unit;
 }
 function actionLabel() {
   if (busy) return 'Отправляем…';
-  if (held()) return !canPay ? 'Оплата недоступна' : pending ? 'Проверить оплату' : 'Оплатить';
+  if (held()) {
+    if (!canPay) return 'Оплата недоступна';
+    if (waiting()) return 'Ждём подтверждения…';
+    return payingSince ? 'Повторить оплату' : 'Оплатить 100 сомони';
+  }
   if (paid() && !ticket) return 'Проверка билета…';
   if (booking) return 'Выбрать другое место';
   if (!online) return 'Обновить';
@@ -258,11 +313,16 @@ function message() {
     return ticket?.valid_until
       ? 'После окончания аренды место освободится.'
       : 'Покупка подтверждена.';
-  if (held())
-    return canPay
-      ? 'Завершите оплату до конца отсчёта.'
-      : 'Оплата пока недоступна. После окончания брони место освободится.';
-  if (booking) return 'Можно выбрать новое свободное место.';
+  if (held()) {
+    if (!canPay) return 'Оплата пока недоступна. После окончания брони место освободится.';
+    if (waiting()) return 'Платёж отправлен. Страница обновится сама.';
+    return payingSince
+      ? 'Подтверждения пока нет. Новый платёж создаётся, только если прошлый отклонён.'
+      : 'Завершите оплату до конца отсчёта.';
+  }
+  if (booking?.status === 'refunded')
+    return 'Оплата пришла после окончания брони, поэтому мы вернули всю сумму.';
+  if (booking) return 'Если деньги успели списаться, они вернутся автоматически.';
   if (pick) return 'Место выбрано. Нажмите «Забронировать», чтобы закрепить его за собой.';
   return 'Нажмите на свободное кресло или воспользуйтесь подбором места.';
 }
@@ -271,6 +331,13 @@ function render() {
   el('live').textContent = online ? 'Зал онлайн' : 'Нет связи';
   el('live').classList.toggle('online', online);
   el('walletLink').setAttribute('aria-disabled', String(busy));
+  el('ticket').dataset.state = ended() ? 'ended' : booking?.status || 'draft';
+  el('badge').hidden = !held();
+  el('ticketTab').setAttribute('aria-label', held() ? 'Билет, ждёт оплаты' : 'Билет');
+  el('receipt').hidden = !booking || tab !== 'ticket';
+  el('bookingId').textContent = booking?.id || '';
+  el('choose').textContent = active() ? 'Открыть билет' : 'Выбрать место';
+  el('choose').href = active() ? '/#/ticket' : '/#/hall';
   el('terms').textContent = priceTerms();
   el('heading').textContent = ended()
     ? 'Аренда завершена'
@@ -305,7 +372,7 @@ function render() {
     busy ||
     (online &&
       ((!id && !seats.some((s) => s.status === 'free')) ||
-        (held() && (!canPay || !remaining())) ||
+        (held() && (!canPay || !remaining() || waiting())) ||
         (paid() && !ticket)));
   el('note').textContent = message();
   el('retry').hidden = online && !notice;
@@ -315,8 +382,6 @@ function render() {
       : pick
         ? 'Выбранное место сохранено в этой вкладке. До бронирования его может занять другой покупатель.'
         : 'Вернитесь к билетам, чтобы выбрать свободное место.';
-    if (!booking && !notice && online)
-      el('note').textContent = pick ? 'Место ещё не забронировано.' : '';
   }
   showHall();
   tick();
@@ -347,7 +412,7 @@ async function refresh() {
     if (before) {
       if (current?.status !== booking?.status || access?.status !== ticket?.status) {
         notice = '';
-        pending = false;
+        waitForPayment(0);
       }
       if (!current) {
         remember(null);
@@ -384,18 +449,16 @@ el('action').onclick = async () => {
   }
   if (booking && !held()) {
     remember(null);
-    pending = false;
+    waitForPayment(0);
     notice = '';
     preview = false;
+    go('hall');
     render();
     refresh();
-    el('auditorium').scrollIntoView({
-      block: 'center',
-      behavior: motion.matches ? 'instant' : 'smooth',
-    });
     return;
   }
   if (!booking && !pick) {
+    go('hall');
     suggest();
     return;
   }
@@ -405,21 +468,20 @@ el('action').onclick = async () => {
   render();
   try {
     const result = paying
-      ? pending
-        ? await api('/bookings/' + booking.id)
-        : await api('/bookings/' + booking.id + '/pay', true)
+      ? await api('/bookings/' + booking.id + '/pay', true)
       : await api('/bookings', true, { seat_id: pick });
     remember(result);
-    pending = paying && !pending && result.status === 'held';
-    if (paying && held())
-      notice = 'Ожидаем подтверждения. Если платёж отклонён, повторите попытку до конца брони.';
+    waitForPayment(paying && held() ? Date.now() : 0);
+    if (!paying) go('ticket');
   } catch (e) {
     notice =
       e.code === 409
         ? 'Статус изменился. Обновляем данные.'
         : e.code === 404
           ? 'Место или бронь не найдены.'
-          : 'Нет подтверждения от сервера. Проверьте статус перед повторной попыткой.';
+          : e.code === 503
+            ? 'Платёжный сервис не подключён. Бронь сохранится до конца отсчёта.'
+            : 'Нет ответа от сервера. Проверяем состояние брони.';
   } finally {
     busy = false;
     render();
@@ -433,7 +495,7 @@ function resume() {
   if (previous !== saved) {
     booking = null;
     ticket = null;
-    pending = false;
+    waitForPayment(0);
     preview = false;
   }
   refresh();
@@ -455,8 +517,13 @@ api('/openapi.json')
     if (online) render();
   })
   .catch(() => {});
+window.addEventListener('hashchange', openTab);
+openTab();
 refresh();
 setInterval(tick, 250);
 setInterval(() => {
   if (!document.hidden) refresh();
 }, 2500);
+setInterval(() => {
+  if (!document.hidden && waiting()) refresh();
+}, 1000);

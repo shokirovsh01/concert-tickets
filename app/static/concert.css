@@ -12,222 +12,321 @@
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
+/* Крупные блоки, жирный шрифт и яркая кнопка с тёмным текстом. Лайм и фиолетовый
+   взяты из 3D-зала: так там подсвечены выбранное и свободные кресла. */
+:root {
+  color-scheme: light dark;
+  --ground: #efeef6;
+  --card: #ffffff;
+  --soft: #e6e4f1;
+  --text: #17132b;
+  --muted: #65617b;
+  --line: #17132b1f;
+  --violet: #6546ea;
+  --lime: #c9ff4f;
+  --lime-press: #b6ee35;
+  --ink: #17132b;
+  --alert: #d92d45;
+  --night: #0c0a1c;
+  --bar: 50px;
+  --safe: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #100d1d;
+    --card: #1d1930;
+    --soft: #2b2643;
+    --text: #f6f4ff;
+    --muted: #aca6c8;
+    --line: #ffffff24;
+    --alert: #ff7c8b;
+  }
+}
 * {
   box-sizing: border-box;
 }
 [hidden] {
   display: none !important;
 }
-:root {
-  color-scheme: dark;
-  --ink: #080819;
-  --text: #faf9ff;
-  --muted: #b9b7d3;
-  --edge: #ffffff24;
-  --lime: #d1ff71;
-  --lilac: #c2adff;
-}
 body {
-  background: var(--ink);
+  margin: 0;
+  background: var(--ground);
   color: var(--text);
   font:
-    500 15px/1.45 Manrope,
+    500 16px/1.45 Manrope,
     system-ui,
     sans-serif;
-  margin: 0;
+  padding-bottom: calc(var(--bar) + var(--safe) + 16px);
+  -webkit-text-size-adjust: 100%;
 }
 h1,
-p {
+h2,
+p,
+ol {
   margin: 0;
+}
+h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-weight: 800;
 }
 button,
 a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
   font: inherit;
-  font-weight: 700;
   color: inherit;
+  text-decoration: none;
   border: 0;
   background: none;
-  text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background 0.16s,
-    color 0.16s,
-    transform 0.18s;
 }
 button:disabled {
   cursor: default;
 }
 a:focus-visible,
 button:focus-visible {
-  outline: 3px solid white;
+  outline: 3px solid var(--violet);
   outline-offset: 3px;
 }
 svg {
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 header,
-.caption {
-  width: min(91%, 1540px);
-  margin: auto;
+main {
+  width: min(1120px, 100% - 32px);
+  margin: 0 auto;
+}
+header {
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  z-index: 3;
-}
-header {
-  height: 72px;
-  position: relative;
-  border-bottom: 1px solid var(--edge);
 }
 .brand {
-  font-size: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 24px;
   font-weight: 800;
-  letter-spacing: -1px;
+  letter-spacing: -0.04em;
 }
-.brand img {
-  filter: drop-shadow(0 0 10px #b6a4ff44);
+.brand svg {
+  width: 28px;
+  height: 28px;
+  stroke: var(--violet);
+  stroke-width: 4;
 }
-.toolbar,
 .live {
   display: flex;
   align-items: center;
-  gap: 26px;
-}
-.live {
+  gap: 8px;
   color: var(--muted);
-  gap: 9px;
-  font-size: 13px;
+  font-size: 14px;
 }
-.live:before,
-.legend span:before {
+.live:before {
   content: '';
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #fcaa90;
+  background: var(--alert);
 }
 .live.online:before {
-  background: #97f8d9;
-  box-shadow: 0 0 13px #84ffcd80;
+  background: #1fae6b;
 }
-.wallet-link,
-.roomTools button,
-.views {
-  border: 1px solid #ffffff36;
-  background: #17172ed9;
-  border-radius: 30px;
-  backdrop-filter: blur(12px);
-}
-.wallet-link {
-  padding: 10px 18px;
-  font-size: 14px;
-}
-.wallet-link[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: wait;
-}
-main {
-  min-height: calc(100svh - 72px);
-  display: flex;
-  flex-direction: column;
-  padding-bottom: max(18px, env(safe-area-inset-bottom));
-}
-#concert {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.caption {
-  position: absolute;
-  top: 30px;
-  left: 0;
-  right: 0;
-  align-items: flex-start;
-  pointer-events: none;
-  text-shadow: 0 2px 12px #030218;
-}
-.caption h1 {
-  font-size: clamp(26px, 2.6vw, 44px);
-  line-height: 1.15;
-  letter-spacing: -0.052em;
-  margin: 7px 0 9px;
-  font-weight: 800;
-}
-.eyebrow {
-  text-transform: uppercase;
-  font-size: 11px;
-  letter-spacing: 2px;
-  font-weight: 800;
-  color: var(--lilac);
-}
-.caption p {
-  color: #e1defa;
-  font-size: 14px;
-}
-.views {
+.primary {
   display: inline-flex;
-  padding: 4px;
-  pointer-events: auto;
-  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 0 28px;
+  border-radius: 18px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  transition: background 0.15s;
 }
-.views button,
-.roomTools button {
+.primary:active {
+  background: var(--lime-press);
+}
+.primary:disabled {
+  background: var(--soft);
+  color: var(--muted);
+}
+
+/* Афиша */
+#home {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 16px;
+}
+.poster {
+  position: relative;
+  overflow: hidden;
+  min-height: 520px;
+  border-radius: 36px;
+  background: linear-gradient(165deg, #35107c 5%, #a01a7c 55%, #1d0b52 90%);
+  color: #fff;
+  display: flex;
+  isolation: isolate;
+}
+.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  stroke: none;
+}
+.poster:after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, #190c4ad9 55%);
+}
+#waves {
+  fill: #190c4a;
+  stroke-width: 1.6;
+}
+.posterText {
+  align-self: flex-end;
+  padding: 32px;
+}
+.posterText h1 {
+  font-size: clamp(42px, 6.4vw, 76px);
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+}
+.posterText p {
+  margin: 14px 0 24px;
+  font-size: 17px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+}
+.tile {
+  background: var(--card);
+  border-radius: 26px;
+  padding: 22px;
+}
+.tile strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.tile span {
+  display: block;
+  margin-top: 4px;
   font-size: 14px;
+  color: var(--muted);
+}
+.violet {
+  background: var(--violet);
+  color: #fff;
+}
+.violet span {
+  color: #ece8ff;
+}
+.steps {
+  grid-column: 1/-1;
+  padding: 26px 28px;
+}
+.steps h2 {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.steps ol {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+  margin-top: 20px;
+  display: grid;
+  gap: 18px;
+}
+.steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 14px;
+}
+.steps li:before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--soft);
+  font-weight: 800;
+}
+
+/* Зал */
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 16px;
+}
+.views {
+  display: flex;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.views button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
   white-space: nowrap;
-  border-radius: 24px;
-  padding: 10px 16px;
 }
 .views button[aria-pressed='true'] {
-  color: #1a1431;
-  background: #f6f4ff;
-  box-shadow: 0 2px 10px #0b041e44;
+  background: var(--card);
 }
-.views button:disabled,
-.roomTools button:disabled {
-  opacity: 0.57;
+.views button:disabled {
+  opacity: 0.55;
 }
 #auditorium {
-  flex: 1;
   position: relative;
-  min-height: 495px;
   isolation: isolate;
-  background: radial-gradient(ellipse at center, #261952, transparent 70%);
+  overflow: hidden;
+  height: clamp(340px, 56svh, 620px);
+  border-radius: 32px;
+  background: radial-gradient(ellipse at center, #2b1d5c, var(--night) 72%);
+  color: #fff;
+}
+#auditorium.plan {
+  height: auto;
+  background: var(--card);
+  color: var(--text);
 }
 #room {
   position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  inset: 0;
   touch-action: pan-y;
-}
-#auditorium:after {
-  position: absolute;
-  content: '';
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(to bottom, #080819a8 0%, transparent 12%, transparent 86%, #080819a3 100%),
-    linear-gradient(90deg, #080819bf, transparent 27%, transparent 73%, #080819bf);
-  z-index: 1;
 }
 #loading,
 #hover {
   position: absolute;
   z-index: 2;
-  color: #e4dffb;
   font-size: 14px;
 }
 #loading {
@@ -236,606 +335,441 @@ main {
   transform: translate(-50%, -50%);
 }
 #hover {
-  bottom: 22px;
-  left: 4.5%;
+  left: 16px;
+  bottom: 16px;
   padding: 10px 16px;
-  border-radius: 22px;
-  background: #080819d9;
+  border-radius: 14px;
+  background: #0c0a1ce0;
   pointer-events: none;
 }
 .roomTools {
-  display: flex;
   position: absolute;
-  bottom: 18px;
-  right: 4.5%;
-  gap: 10px;
   z-index: 2;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+}
+.plan .roomTools {
+  position: static;
+  justify-content: center;
+  padding: 0 0 20px;
+}
+.roomTools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: #0c0a1ccc;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+.plan .roomTools button {
+  background: var(--soft);
+  color: var(--text);
+}
+.roomTools button:disabled {
+  opacity: 0.6;
 }
 #motion {
-  width: 42px;
-  height: 42px;
   padding: 0;
-  flex: none;
-}
-#motionIcon {
-  stroke-width: 3;
 }
 #map {
-  position: relative;
-  width: min(500px, 96%);
-  margin: 0 auto;
-  z-index: 2;
-  padding: 12px 5px;
-}
-#auditorium.plan {
-  display: grid;
-  align-items: center;
+  width: min(560px, 100%);
+  margin: auto;
+  padding: 24px 16px 20px;
 }
 .stage {
-  width: 93%;
-  margin: 4px auto 14px;
+  margin: 0 auto 20px;
+  width: 82%;
+  padding: 9px;
   text-align: center;
-  font-size: 10px;
-  letter-spacing: 5px;
-  color: #cfb2fc;
-  border-top: 3px solid #bb95ff;
-  border-radius: 50% 50% 0 0 / 17px 17px;
-  padding: 10px 0;
-  background: linear-gradient(#a67afa29, transparent);
-  filter: drop-shadow(0 -4px 8px #ad71ff55);
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 14px 14px 50% 50% / 14px 14px 22px 22px;
+  background: var(--soft);
 }
 #hall {
   display: grid;
-  grid-template-columns: repeat(5, 1fr) 0.55fr repeat(5, 1fr);
+  grid-template-columns: repeat(5, 1fr) 0.4fr repeat(5, 1fr);
   gap: 7px;
 }
 .seat {
   padding: 0;
-  height: clamp(31px, 4.2svh, 39px);
-  font-size: 13px;
-  border-radius: 10px 10px 6px 6px;
-  background: #6b56c3;
-  box-shadow: inset 0 -3px #ffffff26;
+  height: 40px;
+  border-radius: 12px 12px 7px 7px;
+  background: var(--violet);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .seat:nth-child(10n + 6) {
   grid-column: 7;
 }
 .seat.busy {
-  background: #2b2847;
-  color: #ada9c6;
-  box-shadow: none;
+  background: var(--soft);
+  color: var(--muted);
 }
 .seat.chosen {
   background: var(--lime);
-  color: #1d2620;
-  box-shadow: 0 0 18px #c3ff5344;
-  transform: translateY(-2px);
+  color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
-.info,
-#ticket {
-  width: min(1080px, 91%);
-  margin: 0 auto;
+.info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  padding: 14px 4px;
+  color: var(--muted);
+  font-size: 14px;
 }
-.info,
-.legend,
+.legend {
+  display: flex;
+  gap: 18px;
+}
 .legend span {
   display: flex;
   align-items: center;
-  gap: 22px;
-}
-.info {
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 13px;
-  min-height: 50px;
-  font-weight: 600;
-  padding: 10px 4px;
-}
-.legend span {
-  gap: 8px;
+  gap: 7px;
   white-space: nowrap;
 }
 .legend span:before {
+  content: '';
   width: 12px;
   height: 12px;
   border-radius: 4px;
-  background: #9375ff;
+  background: var(--violet);
 }
 .legend span:nth-child(2):before {
-  background: #494464;
+  background: #8d88a6;
 }
-.legend span:last-child:before {
+.legend span:nth-child(3):before {
   background: var(--lime);
+  outline: 1px solid var(--ink);
 }
-#available {
-  font-variant-numeric: tabular-nums;
-}
+
+/* Билет. В зале это панель под схемой, на своей вкладке — билет с отрывной частью. */
 #ticket {
-  padding: 20px 26px 15px;
   display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  gap: 12px 36px;
+  grid-template-columns: 1fr auto auto minmax(230px, auto);
   align-items: center;
-  background: linear-gradient(110deg, #251f41, #191831 73%);
-  border: 1px solid #ffffff26;
-  border-radius: 22px;
-  box-shadow: 0 10px 40px #0003;
+  gap: 12px 32px;
+  padding: 20px 24px;
+  border-radius: 28px;
+  background: var(--card);
 }
-#ticket strong {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.6px;
-  display: block;
-}
-#number {
-  margin-top: 3px;
-}
-#number.pop {
-  animation: pop 0.28s;
-}
-@keyframes pop {
-  from {
-    opacity: 0.3;
-    transform: translateY(5px);
-  }
-}
+#heading,
 #priceLabel,
 #clockLabel,
-.message {
-  font-size: 13px;
+.message,
+#receipt {
+  font-size: 14px;
   color: var(--muted);
 }
-.total {
-  grid-column: 3;
-  min-width: 130px;
-  padding-left: 28px;
-  border-left: 1px dashed #ffffff3b;
-}
-#price {
-  white-space: nowrap;
-}
-#action {
-  grid-column: 4;
-  min-width: 224px;
-  border-radius: 15px;
-  padding: 17px 22px;
-  background: var(--lime);
-  color: #17220a;
-  font-size: 16px;
+#ticket strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
   font-weight: 800;
-}
-#action:enabled:after {
-  content: '↗';
-  font: 22px/1 system-ui;
-}
-#action:disabled {
-  background: #383453;
-  color: #c7c4db;
-}
-#countdown {
-  color: var(--lime);
-  min-width: 120px;
-}
-#countdown.urgent {
-  color: #ffba8e;
 }
 #clock {
   font-variant-numeric: tabular-nums;
 }
-#rentalProgress {
-  display: block;
-  background: #484263;
-  width: 100%;
-  height: 5px;
-  border: none;
-  border-radius: 5px;
-  appearance: none;
-  overflow: hidden;
-  margin-top: 5px;
+.urgent #clock {
+  color: var(--alert);
 }
-#rentalProgress::-webkit-progress-bar {
-  background: #484263;
+.total {
+  grid-column: 3;
 }
-#rentalProgress::-webkit-progress-value {
-  background: var(--lime);
-}
-#rentalProgress::-moz-progress-bar {
-  background: var(--lime);
-}
-#countdown.urgent #rentalProgress::-webkit-progress-value {
-  background: #ffba8e;
+#action {
+  grid-column: 4;
 }
 .message {
   grid-column: 1/-1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  overflow-wrap: anywhere;
+  gap: 12px;
 }
 #retry {
-  color: var(--lilac);
-  padding: 2px 0;
+  color: var(--text);
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 8px;
 }
-#ticket.no-action {
-  grid-template-columns: 1fr auto auto;
-}
-#walletPanel {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  gap: 50px;
-  align-items: center;
-  flex: 1;
-  margin: 32px auto;
-  width: min(1000px, 91%);
-}
-.walletText h1 {
-  font-size: clamp(32px, 4.4vw, 58px);
-  line-height: 1.1;
-  letter-spacing: -0.05em;
-  margin: 14px 0 22px;
-}
-.walletText p {
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1.7;
-  max-width: 43ch;
-}
-.walletArt {
-  padding: 14% 10%;
-  background: radial-gradient(ellipse, #a55df759, transparent 71%);
-}
-.pass {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 10px;
+#rentalProgress {
+  display: block;
   width: 100%;
-  aspect-ratio: 1.68;
-  transform: rotate(-9deg);
-  border: 1px solid #f4deff73;
-  border-radius: 22px;
-  padding: 8%;
-  background:
-    radial-gradient(ellipse at 105% 0%, #ffa374, #eb448b9c 22%, transparent 53%),
-    linear-gradient(150deg, #7034b9, #261257 70%);
-  box-shadow:
-    0 25px 48px #0006,
-    0 10px 0 -4px #fed4cb,
-    0 22px 0 -8px #673f95;
+  height: 6px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--soft);
 }
-.pass strong {
-  font-size: 24px;
+#rentalProgress::-webkit-progress-bar {
+  background: var(--soft);
 }
-.pass span {
+#rentalProgress::-webkit-progress-value {
+  background: var(--violet);
+}
+#rentalProgress::-moz-progress-bar {
+  background: var(--violet);
+}
+#ticketTitle {
+  max-width: 460px;
+  margin: 4px auto 16px;
+}
+[data-tab='ticket'] #ticket {
+  --cut: 168px;
+  align-items: start;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 0 28px 24px;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 16px;
+  border-radius: 32px;
+  -webkit-mask: radial-gradient(circle 13px at 0 var(--cut), #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% var(--cut), #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+  mask: radial-gradient(circle 13px at 0 var(--cut), #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% var(--cut), #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+}
+[data-tab='ticket'] .selection {
   grid-column: 1/-1;
-  font-size: clamp(18px, 2.5vw, 29px);
-  align-self: end;
-  font-weight: 800;
-  letter-spacing: -0.05em;
+  height: var(--cut);
+  margin: 0 -28px;
+  padding: 0 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--violet);
+  color: #fff;
 }
+[data-tab='ticket'] .selection #heading {
+  color: inherit;
+  font-size: 16px;
+}
+[data-tab='ticket'] #number {
+  font-size: 32px;
+}
+[data-tab='ticket'] [data-state='paid'] .selection {
+  background: var(--lime);
+  color: var(--ink);
+}
+[data-tab='ticket'] :is([data-state='expired'], [data-state='ended'], [data-state='refunded']) .selection {
+  background: var(--soft);
+  color: var(--text);
+}
+[data-tab='ticket'] .total {
+  grid-column: 1;
+  grid-row: 2;
+}
+[data-tab='ticket'] #countdown {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: right;
+}
+[data-tab='ticket'] #action {
+  grid-column: 1/-1;
+}
+#receipt {
+  grid-column: 1/-1;
+  padding-top: 16px;
+  border-top: 2px dashed var(--line);
+}
+#receipt code {
+  display: block;
+  font: 600 14px/1.5 Manrope, system-ui, sans-serif;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Кошелёк */
+#walletPanel {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 40px 32px;
+  border-radius: 32px;
+  background: var(--card);
+}
+#walletPanel p {
+  margin: 12px 0 28px;
+  color: var(--muted);
+}
+
+/* Нижняя панель как в Instagram для iOS: только значки, активный залит. */
+.tabbar {
+  position: fixed;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--bar) + var(--safe));
+  padding: 0 max(8px, (100% - 560px) / 2) var(--safe);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid var(--line);
+}
+.tabbar a {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.tabbar a:focus-visible {
+  outline-offset: -5px;
+  border-radius: 14px;
+}
+.tabbar svg {
+  width: 27px;
+  height: 27px;
+  transition: transform 0.12s;
+}
+.tabbar a:active svg {
+  transform: scale(0.88);
+}
+.tabbar [aria-current] svg {
+  fill: currentColor;
+}
+.tabbar [aria-current] .cut {
+  stroke: var(--card);
+}
+.tabbar a[aria-disabled='true'] {
+  opacity: 0.5;
+}
+#badge {
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 9px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff3047;
+  border: 1.5px solid var(--card);
+  box-sizing: content-box;
+}
+
 @media (hover: hover) {
-  .roomTools button:enabled:hover,
-  .wallet-link:hover,
-  .views button[aria-pressed='false']:enabled:hover {
-    background: #40345c;
+  .primary:enabled:hover,
+  a.primary:hover {
+    background: var(--lime-press);
   }
-  #action:enabled:hover {
-    background: #e4ffac;
-    transform: translateY(-2px);
-  }
-  .seat:enabled:hover {
-    background: #d7caff;
-    color: #1b1635;
-    transform: translateY(-2px);
+  .seat:enabled:not(.chosen):hover {
+    background: #8468ff;
   }
 }
-@media (max-width: 1100px) {
-  .caption {
-    position: relative;
-    top: auto;
-    margin: 16px auto 4px;
-    align-items: center;
-  }
-  .caption h1 {
-    font-size: 28px;
-    margin: 4px 0;
-  }
-  .caption .eyebrow {
-    display: none;
-  }
-  .roomTools {
-    right: 3%;
-    bottom: 10px;
-  }
-  #auditorium {
-    min-height: 430px;
-  }
-  #ticket {
-    gap: 10px 20px;
-    padding: 16px 20px;
-  }
-  #action {
-    min-width: 190px;
-    font-size: 15px;
-    padding: 16px;
-  }
-  .total {
-    padding-left: 18px;
-  }
-  #ticket strong {
-    font-size: 20px;
-  }
-}
-@media (max-width: 830px) {
+@media (max-width: 860px) {
   header {
-    height: 62px;
+    height: 56px;
   }
-  main {
-    min-height: calc(100svh - 62px);
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
-  }
-  #ticket,
-  #ticket.no-action {
-    grid-template-columns: 1fr auto;
-    gap: 10px 16px;
-    position: relative;
-    padding: 15px 18px;
-  }
-  #ticket strong {
-    font-size: 19px;
-  }
-  #ticket .total {
-    grid-column: 2;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-    text-align: right;
-  }
-  #countdown {
-    grid-row: 2;
-    grid-column: 1;
-    min-width: 0;
-  }
-  #action {
-    grid-row: 2;
-    grid-column: 1/-1;
-    padding: 12px 15px;
-    font-size: 15px;
-  }
-  #countdown:not([hidden]) ~ #action {
-    grid-column: 2;
-  }
-  #countdown:not([hidden]) ~ #action:disabled {
-    min-width: 0;
-    font-size: 13px;
-  }
-  .no-action #countdown {
-    grid-column: 1/-1;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-  .message,
-  #priceLabel,
-  .info {
-    font-size: 12px;
-  }
-  .info {
-    min-height: 42px;
-  }
-  .legend {
-    gap: 14px;
-  }
-  .roomTools {
-    right: 4.5%;
-  }
-  .roomTools button {
-    font-size: 13px;
-  }
-  #auditorium.plan {
-    padding-bottom: 52px;
-  }
-  #walletPanel {
+  #home {
     grid-template-columns: 1fr;
-    gap: 30px;
-    align-content: center;
-  }
-  .walletArt {
-    width: min(355px, 90%);
-    margin: auto;
-    padding: 7% 10%;
-  }
-  .walletText {
-    text-align: center;
-  }
-  .walletText p {
-    margin: auto;
-  }
-  #hover {
-    bottom: 56px;
-    left: 50%;
-    transform: translateX(-50%);
-    white-space: nowrap;
-  }
-}
-@media (max-width: 620px) {
-  .caption {
-    flex-wrap: wrap;
     gap: 12px;
-    justify-content: center;
-    margin: 14px auto 0;
-    text-align: center;
   }
-  .caption > div:first-child {
+  .facts {
+    gap: 12px;
+  }
+  .poster {
+    min-height: min(480px, 62svh);
+    border-radius: 32px;
+  }
+  .posterText {
+    padding: 24px;
     width: 100%;
   }
-  .caption h1 {
-    margin: 0 0 4px;
-    font-size: 26px;
+  .posterText h1 {
+    font-size: clamp(40px, 13vw, 68px);
   }
-  .caption p,
-  .views button {
+  .posterText .primary {
+    width: 100%;
+  }
+  .tile {
+    padding: 18px;
+  }
+  .steps {
+    padding: 22px;
+  }
+  [data-tab='hall'] #ticket {
+    position: sticky;
+    z-index: 5;
+    bottom: calc(var(--bar) + var(--safe) + 8px);
+    grid-template-columns: 1fr auto;
+    gap: 10px 16px;
+    padding: 14px 16px 16px;
+    border-radius: 24px;
+    border: 1px solid var(--line);
+    box-shadow: 0 6px 28px #0c0a1c40;
+  }
+  [data-tab='hall'] #ticket strong {
+    font-size: 19px;
+  }
+  [data-tab='hall'] .total {
+    grid-column: 2;
+    text-align: right;
+  }
+  [data-tab='hall'] #countdown:not([hidden]) ~ .total {
+    display: none;
+  }
+  [data-tab='hall'] #countdown {
+    text-align: right;
+  }
+  [data-tab='hall'] #action {
+    grid-column: 1/-1;
+    min-height: 50px;
+  }
+  [data-tab='hall'] .message {
     font-size: 13px;
-  }
-  .brand {
-    font-size: 21px;
-    gap: 6px;
-  }
-  .brand img {
-    width: 28px;
-    height: 28px;
-  }
-  .toolbar {
-    gap: 12px;
-  }
-  .wallet-link {
-    padding: 8px 12px;
-    font-size: 13px;
-    gap: 7px;
-  }
-  .wallet-link svg {
-    width: 17px;
-    height: 17px;
-  }
-  .live {
-    max-width: 100px;
-    font-size: 11px;
-    gap: 6px;
-  }
-  .live:before {
-    flex: none;
-  }
-  .views button {
-    padding: 6px 16px;
-  }
-  .views svg {
-    width: 16px;
-    height: 16px;
-  }
-  .views {
-    padding: 3px;
-  }
-  #auditorium {
-    min-height: 340px;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-  }
-  #auditorium:not(.preview) #room {
-    height: calc(100% - 46px);
-  }
-  #auditorium:after {
-    background: linear-gradient(0deg, #080819 1%, transparent 20%, transparent 90%, #08081990);
-  }
-  .roomTools {
-    position: relative;
-    bottom: 0;
-    right: auto;
-    justify-content: center;
-    padding: 2px 0;
-  }
-  #auditorium.plan {
-    padding-bottom: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-  .roomTools button {
-    padding: 9px 14px;
-  }
-  #motion {
-    height: 39px;
-    width: 39px;
-  }
-  #hall {
-    gap: 5px 3px;
-  }
-  .seat {
-    height: 31px;
-    font-size: 11px;
-    border-radius: 7px;
-  }
-  .stage {
-    margin: 0 auto 8px;
-  }
-  .info {
-    font-size: 11px;
-    flex-direction: column;
-    gap: 6px;
-    padding: 12px 0;
-  }
-  .legend {
-    justify-content: center;
-    gap: 12px;
-  }
-  .legend span {
-    gap: 5px;
-  }
-  .legend span:before {
-    height: 10px;
-    width: 10px;
-    border-radius: 3px;
-  }
-  #ticket,
-  #ticket.no-action {
-    padding: 14px;
-    gap: 9px 8px;
-    border-radius: 18px;
-  }
-  #ticket strong {
-    font-size: 17px;
-  }
-  #ticket .eyebrow {
-    font-size: 10px;
-    letter-spacing: 1.2px;
-  }
-  .message,
-  #clockLabel {
-    font-size: 11px;
-  }
-  #action {
-    min-width: 0;
-    padding: 12px;
-  }
-  #countdown:not([hidden]) ~ #action {
-    font-size: 13px;
-    padding: 11px;
-  }
-  #walletPanel {
-    margin: 24px auto;
-  }
-  .walletText h1 {
-    font-size: 30px;
-    margin: 10px 0;
-  }
-  .walletText p {
-    font-size: 14px;
   }
 }
-@media (max-width: 380px) {
-  .live {
-    font-size: 0;
-    gap: 0;
+@media (max-width: 480px) {
+  .caption h1 {
+    font-size: 24px;
   }
-  .legend {
-    gap: 8px;
+  .views button {
+    padding: 0 12px;
+    font-size: 14px;
   }
-  .info {
-    font-size: 10px;
+  #auditorium {
+    height: max(300px, 44svh);
+    border-radius: 26px;
+  }
+  #hall {
+    gap: 5px 4px;
+  }
+  #map {
+    padding: 16px 10px;
   }
   .seat {
-    font-size: 10px;
+    height: 34px;
+    border-radius: 9px 9px 5px 5px;
+    font-size: 13px;
   }
-  #ticket strong {
-    font-size: 16px;
+  .legend {
+    gap: 12px;
+  }
+  .info {
+    font-size: 13px;
+  }
+  .tile strong {
+    font-size: 19px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  * {
     animation: none !important;
     transition: none !important;
   }
