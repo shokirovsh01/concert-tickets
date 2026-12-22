@@ -1,0 +1,55 @@
+# Одноразовое окружение: база в памяти, внутренняя сеть, портов наружу нет.
+x-app: &app
+  build:
+    context: ../..
+    dockerfile: tests/payments/Dockerfile
+  image: concert-payments-test
+services:
+  db:
+    image: ${TEST_POSTGRES_IMAGE:-postgres:16-alpine}
+    environment: [POSTGRES_PASSWORD]
+    # Том анонимный и удаляется через down -v: данные переживают kill контейнера.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+  provider:
+    <<: *app
+    environment:
+      TEAM_TOKEN:
+      WEBHOOK_URL: http://api:8000/webhooks/payment
+    command: ["uvicorn", "tests.payments.provider:app", "--host", "0.0.0.0", "--port", "9000", "--no-access-log"]
+  api:
+    <<: *app
+    environment:
+      TEAM_TOKEN:
+      DATABASE_URL:
+      PAYMENT_URL: http://provider:9000
+      RENTAL_SECONDS: "0"
+    command: ["uvicorn", "tests.payments.asgi:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/seats').read()"]
+      interval: 1s
+      timeout: 4s
+      retries: 60
+  tests:
+    <<: *app
+    profiles: [tests]
+    environment: [TEAM_TOKEN, DATABASE_URL]
+  k6:
+    image: grafana/k6:latest
+    profiles: [tests]
+    environment:
+      TEAM_TOKEN:
+      BASE_URL: http://api:8000
+      PROVIDER_URL: http://provider:9000
+      ALLOW_RESET: "yes"
+    volumes:
+      - ../load:/load:ro
+networks:
+  default:
+    internal: true
