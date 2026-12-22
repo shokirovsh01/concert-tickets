@@ -22,6 +22,9 @@ for url, path in [
     ("/", "index.html"),
     ("/static/booking.js", "static/booking.js"),
     ("/static/concert.css", "static/concert.css"),
+    ("/static/stage.js", "static/stage.js"),
+    ("/static/three.min.js", "static/three.min.js"),
+    ("/wallet", "index.html"),
 ]:
     with urlopen("http://127.0.0.1:8000" + url, timeout=5) as response:
         assert response.status == 200 and response.read() == (Path("app") / path).read_bytes()
@@ -54,3 +57,4 @@ print("Recovery passed", row)
 issues=$(query < tests/integrity.sql)
 test -z "$issues" || { echo "$issues"; exit 1; }
 dc exec -T api python - < tests/bookings.py
+dc exec -T api python - < tests/rental.py

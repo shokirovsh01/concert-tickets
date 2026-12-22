@@ -2,13 +2,16 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from secrets import compare_digest
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import asyncpg
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, PositiveInt
+
+from app.bookings import RENTAL_SECONDS, release_elapsed
 
 
 class Seat(BaseModel):
@@ -30,6 +33,14 @@ async def lifespan(app):
     app.state.token = os.environ["TEAM_TOKEN"].encode()
     if not app.state.token.strip():
         raise RuntimeError("Missing TEAM_TOKEN")
+    app.state.wallet_url = os.getenv("WALLET_URL", "").strip()
+    if app.state.wallet_url:
+        target = urlsplit(app.state.wallet_url)
+        local = target.hostname in ("localhost", "127.0.0.1", "::1")
+        if not target.hostname or target.username is not None or not (
+            target.scheme == "https" or (local and target.scheme == "http")
+        ):
+            raise ValueError("WALLET_URL requires HTTPS or a local development URL")
     async with asyncpg.create_pool(os.environ["DATABASE_URL"], min_size=2,
                                    max_size=20, server_settings={"timezone":"UTC"}) as pool:
         async with pool.acquire() as db, db.transaction():
@@ -44,8 +55,13 @@ async def lifespan(app):
                     seat_id integer NOT NULL REFERENCES seats(id),
                     status text NOT NULL CHECK(status IN ('held','paid','expired','refunded')),
                     expires_at timestamptz NOT NULL);
-                CREATE UNIQUE INDEX IF NOT EXISTS seat_owner ON bookings(seat_id)
-                    WHERE status IN ('held','paid');
+                ALTER TABLE bookings
+                    ADD COLUMN IF NOT EXISTS paid_at timestamptz,
+                    ADD COLUMN IF NOT EXISTS rental_ends_at timestamptz,
+                    ADD COLUMN IF NOT EXISTS released_at timestamptz;
+                CREATE UNIQUE INDEX IF NOT EXISTS seat_owner_active ON bookings(seat_id)
+                    WHERE released_at IS NULL AND status IN ('held','paid');
+                DROP INDEX IF EXISTS seat_owner;
             """)
             if not await db.fetchval("SELECT seconds FROM settings"):
                 await seed(db, 100, int(os.getenv("HOLD_SECONDS","300")))
@@ -66,17 +82,34 @@ async def concert_page():
     )
 
 
+@app.get("/wallet", include_in_schema=False)
+async def wallet():
+    # Only the operator can configure a destination. Never forward booking IDs.
+    if app.state.wallet_url:
+        return RedirectResponse(
+            app.state.wallet_url, status_code=302,
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+        )
+    return await concert_page()
+
+
 def serialize(row):
     return {**dict(row), "id": str(row["id"]),
             "expires_at": row["expires_at"].isoformat().replace("+00:00","Z")}
 
 
 @app.get("/seats")
-async def seats():
+async def seats(response: Response):
+    response.headers["X-Rental-Seconds"] = str(RENTAL_SECONDS)
+    response.headers["Cache-Control"] = "no-store"
     rows = await app.state.pool.fetch("""
-        SELECT s.id, CASE WHEN b.status='paid' THEN 'sold'
-            WHEN b.expires_at>statement_timestamp() THEN 'held' ELSE 'free' END AS status
+        SELECT s.id, CASE
+            WHEN b.status='paid' AND (b.rental_ends_at IS NULL
+                OR b.rental_ends_at>statement_timestamp()) THEN 'sold'
+            WHEN b.status='held' AND b.expires_at>statement_timestamp() THEN 'held'
+            ELSE 'free' END AS status
         FROM seats s LEFT JOIN bookings b ON b.seat_id=s.id AND b.status IN ('held','paid')
+            AND b.released_at IS NULL
         ORDER BY s.id
     """)
     return [dict(row) for row in rows]
@@ -90,14 +123,12 @@ async def reserve(body: Seat):
             "SELECT true FROM seats WHERE id=$1 FOR UPDATE", body.seat_id
         ):
             raise HTTPException(404)
-        await db.execute("""
-            UPDATE bookings SET status='expired'
-            WHERE seat_id=$1 AND status='held' AND expires_at<=clock_timestamp()
-        """, body.seat_id)
+        await release_elapsed(db, body.seat_id)
         row = await db.fetchrow("""
             INSERT INTO bookings(seat_id,status,expires_at)
             SELECT $1::int,'held',clock_timestamp()+seconds*interval '1 second' FROM settings
-            ON CONFLICT (seat_id) WHERE status IN ('held','paid') DO NOTHING
+            ON CONFLICT (seat_id) WHERE released_at IS NULL AND status IN ('held','paid')
+            DO NOTHING
             RETURNING id,seat_id,status,expires_at
         """, body.seat_id)
         if row is None:
@@ -116,6 +147,21 @@ async def booking(id: UUID):
     if not row:
         raise HTTPException(404)
     return serialize(row)
+
+
+@app.get("/bookings/{id}/ticket")
+async def ticket(id: UUID):
+    """A paid booking remains paid even after the ticket stops granting access."""
+    row = await app.state.pool.fetchrow("""
+        SELECT seat_id, paid_at, rental_ends_at AS valid_until,
+               statement_timestamp() AS server_time,
+               CASE WHEN rental_ends_at <= statement_timestamp() THEN 'ended'
+                    ELSE 'active' END AS status
+        FROM bookings WHERE id=$1 AND status='paid'
+    """, id)
+    if not row:
+        raise HTTPException(404)
+    return dict(row)
 
 
 @app.post("/test/reset")
