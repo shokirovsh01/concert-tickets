@@ -1,6 +1,9 @@
 services:
   db:
     image: postgres:16-alpine
+    cpus: 0.3
+    mem_limit: 256m
+    command: ["postgres", "-c", "shared_buffers=32MB"]
     environment: [POSTGRES_PASSWORD]
     tmpfs: [/var/lib/postgresql/data]
     healthcheck:
@@ -10,6 +13,8 @@ services:
       retries: 30
   api:
     build: ..
+    cpus: 0.6
+    mem_limit: 256m
     environment: [DATABASE_URL, TEAM_TOKEN]
     depends_on:
       db:
@@ -19,3 +24,6 @@ services:
       interval: 2s
       timeout: 4s
       retries: 30
+networks:
+  default:
+    internal: true

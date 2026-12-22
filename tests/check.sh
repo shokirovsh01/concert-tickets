@@ -5,12 +5,28 @@ cd "$(dirname "$0")/.."
 export POSTGRES_PASSWORD=$(openssl rand -hex 24)
 export TEAM_TOKEN=$(openssl rand -hex 32)
 export DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@db:5432/postgres"
-project="ticketcheck$(openssl rand -hex 6)"
+suffix=$(openssl rand -hex 6)
+project="ticketcheck${suffix}"
 dc() {
     docker compose --env-file .env.example -p "$project" -f tests/compose.yml "$@"
 }
-trap 'dc stop' EXIT
-dc up -d --build --wait
+# Only the disposable, randomly named Compose project is torn down.
+test -z "$(dc ps -a -q)"
+trap 'dc down --timeout 5' EXIT
+dc up -d --build --wait --wait-timeout 90
+dc exec -T api python - <<'PY'
+from urllib.request import urlopen
+from pathlib import Path
+
+for url, path in [
+    ("/", "index.html"),
+    ("/static/booking.js", "static/booking.js"),
+    ("/static/concert.css", "static/concert.css"),
+]:
+    with urlopen("http://127.0.0.1:8000" + url, timeout=5) as response:
+        assert response.status == 200 and response.read() == (Path("app") / path).read_bytes()
+print("Frontend and static assets passed")
+PY
 dc exec -T api python - < tests/load.py
 dc exec -T api python - < tests/transitions.py
 query() {
@@ -28,7 +44,7 @@ sleep 1
 kill -0 "$worker"
 dc kill -s SIGKILL api
 wait "$worker" || true
-dc up -d --wait api
+dc up -d --wait --wait-timeout 90 api
 dc exec -T api python -c '
 import json, sys, urllib.request
 row=json.load(urllib.request.urlopen("http://127.0.0.1:8000/bookings/"+sys.argv[1]))
