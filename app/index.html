@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e0e14" />
+    <meta
+      name="description"
+      content="Выберите место и забронируйте билет на концерт «Ночной импульс»."
+    />
+    <title>Ритм · Ночной импульс</title>
+    <link rel="icon" href="/static/ritm.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/concert.css" />
+    <script src="/static/booking.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <svg
+          width="32"
+          height="32"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="#c2a5ff"
+          stroke-width="4"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M3 14v5m6-11v16m7-21v26m7-20v14m6-10v6" /></svg
+        >Ритм
+      </div>
+      <div class="live" role="status" id="live">Подключение…</div>
+    </header>
+    <main>
+      <div class="hero">
+        <canvas id="wave" aria-hidden="true"></canvas>
+        <div class="label">Электронная музыка</div>
+        <h1>Ночной импульс</h1>
+        <p>Живой концерт &nbsp; · &nbsp; 100 сомони за место</p>
+        <button type="button" id="motion" aria-label="Приостановить анимацию">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+            <path id="motionIcon" d="M6 4h4v16H6zM14 4h4v16h-4z" />
+          </svg>
+        </button>
+      </div>
+      <div class="grid">
+        <section>
+          <div class="row">
+            <h2>Выберите место</h2>
+            <small id="available"></small>
+          </div>
+          <div class="stage">СЦЕНА</div>
+          <div id="hall" role="group" aria-label="Места в зале"></div>
+          <div class="legend">
+            <span><i></i>Свободно</span><span><i></i>Ваш выбор</span><span><i></i>Занято</span>
+          </div>
+        </section>
+        <aside>
+          <div class="row">
+            <div class="ticketTitle">
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 5h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6V6a1 1 0 0 1 1-1Z"
+                />
+                <path d="M15 5v2m0 4v2m0 4v2" />
+              </svg>
+              <h2 id="heading">Ваш билет</h2>
+            </div>
+            <span role="timer" id="clock"></span>
+          </div>
+          <div class="stub"></div>
+          <div class="label">Ночной импульс</div>
+          <div id="number">Место не выбрано</div>
+          <div class="muted" id="position">Выберите место на схеме</div>
+          <div class="stub"></div>
+          <div class="row"><span>Итого</span><strong id="price">0 сомони</strong></div>
+          <button id="action" disabled>Забронировать</button>
+          <p class="muted" role="status" id="note"></p>
+          <button id="retry" hidden>Обновить</button>
+        </aside>
+      </div>
+    </main>
+    <div id="summary" hidden>
+      <div>
+        <strong id="quickSeat"></strong>
+        <div class="muted">100 сомони</div>
+      </div>
+      <button type="button" id="toTicket">К билету ↓</button>
+    </div>
+    <noscript>Включите JavaScript, чтобы выбрать место и забронировать билет.</noscript>
+  </body>
+</html>

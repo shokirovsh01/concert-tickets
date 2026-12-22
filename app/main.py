@@ -1,10 +1,13 @@
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from secrets import compare_digest
 from uuid import UUID
 
 import asyncpg
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, PositiveInt
 
 
@@ -51,6 +54,16 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=Path(__file__).with_name("static")), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def concert_page():
+    return FileResponse(
+        Path(__file__).with_name("index.html"),
+        media_type="text/html",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 def serialize(row):
