@@ -1,0 +1,53 @@
+# Одноразовое окружение: настоящий кошелёк и неизменённый сервис билетов.
+# Внутренняя сеть, портов наружу нет, тома удаляются после прогона.
+x-db: &db
+  image: ${TEST_POSTGRES_IMAGE:-postgres:16-alpine}
+  environment: [POSTGRES_PASSWORD]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U postgres"]
+    interval: 1s
+    timeout: 3s
+    retries: 60
+services:
+  wallet-db: *db
+  tickets-db: *db
+  wallet:
+    build: ..
+    environment:
+      TEAM_TOKEN:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@wallet-db:5432/postgres
+      PUBLIC_URL: http://wallet:8000
+      TICKETS_URL: http://tickets:8000
+      WEBHOOK_URL: http://tickets:8000/webhooks/payment
+      PAYMENT_TTL_SECONDS: "6"
+    depends_on:
+      wallet-db:
+        condition: service_healthy
+    healthcheck: &health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/').read()"]
+      interval: 1s
+      timeout: 4s
+      retries: 60
+  tickets:
+    build: ../..
+    environment:
+      TEAM_TOKEN:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@tickets-db:5432/postgres
+      PAYMENT_URL: http://wallet:8000
+      WALLET_URL: https://wallet.example
+      RENTAL_SECONDS: "300"
+    depends_on:
+      tickets-db:
+        condition: service_healthy
+    healthcheck: *health
+  tests:
+    build:
+      context: ../..
+      dockerfile: wallet/tests/Dockerfile
+    profiles: [tests]
+    environment:
+      TEAM_TOKEN:
+      WALLET_DB: postgresql://postgres:${POSTGRES_PASSWORD}@wallet-db:5432/postgres
+networks:
+  default:
+    internal: true

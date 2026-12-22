@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c0a1c" />
+    <meta name="description" content="Кошелёк для оплаты билетов на концерт." />
+    <title>Ритм · Кошелёк</title>
+    <link rel="icon" href="/static/ritm.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/wallet.css?v=1" />
+    <script src="/static/wallet.js?v=1" type="module"></script>
+  </head>
+  <body>
+    <div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+    <header>
+      <span class="brand"
+        ><svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M3 14v5m6-11v16m7-21v26m7-20v14m6-10v6" /></svg
+        >Кошелёк</span
+      >
+      <a class="pill" data-tickets="auto" href="#" referrerpolicy="no-referrer">К билетам</a>
+    </header>
+    <main>
+      <p id="offline" role="status" hidden>Нет связи с кошельком. Повторяем подключение.</p>
+      <div class="left">
+        <div class="scene" id="scene">
+          <button class="card" id="card" aria-label="Перевернуть карту">
+            <span class="face front">
+              <svg class="art" viewBox="0 0 600 378" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                  <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#fff7ba" />
+                    <stop offset="0.5" stop-color="#ffac59" />
+                    <stop offset="1" stop-color="#ff2475" />
+                  </linearGradient>
+                </defs>
+                <circle cx="462" cy="128" r="92" fill="url(#sun)" />
+                <g id="waves"></g>
+              </svg>
+              <span class="cardTop"><b>Ритм</b></span>
+              <span class="cardMid">
+                <small>Баланс</small>
+                <strong><span id="balance">0</span> сомони</strong>
+              </span>
+              <span class="cardEnd"><span id="holder">Ваша карта</span><span id="digits">•••• ••••</span></span>
+              <i class="shine" aria-hidden="true"></i>
+            </span>
+            <span class="face back" aria-hidden="true">
+              <i class="stripe"></i>
+              <span class="backText">
+                <b>Учебный кошелёк</b>
+                <span>Баланс тестовый. Настоящие деньги здесь не принимаются и не списываются.</span>
+              </span>
+            </span>
+          </button>
+        </div>
+        <div class="actions" id="actions" hidden>
+          <button class="primary" id="openTopup">Пополнить</button>
+          <button class="ghost" id="logout">Выйти</button>
+        </div>
+      </div>
+
+      <div class="right">
+        <section class="glass" id="auth" hidden>
+          <h1 id="authTitle">Вход в кошелёк</h1>
+          <form id="authForm">
+            <label>Логин<input id="login" name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+" title="Латинские буквы, цифры, точка, дефис и подчёркивание" autocapitalize="none" spellcheck="false" /></label>
+            <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128" /></label>
+            <p class="error" id="authError" role="alert"></p>
+            <button class="primary" id="authSubmit">Войти</button>
+          </form>
+          <button class="link" id="authSwitch">Создать кошелёк</button>
+        </section>
+
+        <section class="glass" id="order" aria-live="polite" hidden>
+          <div class="orderHead">
+            <div><small id="orderLabel"></small><h2 id="orderTitle"></h2></div>
+            <div id="timer" hidden><small id="timerLabel"></small><strong role="timer" id="clock"></strong></div>
+          </div>
+          <p id="orderText"></p>
+          <form id="orderForm" hidden>
+            <label>Номер брони<input id="orderInput" autocomplete="off" spellcheck="false" placeholder="Вставьте номер" required /></label>
+            <button class="ghost">Найти</button>
+          </form>
+          <p class="error" id="orderError" role="alert"></p>
+          <div class="orderActions">
+            <button class="primary" id="pay" hidden></button>
+            <a class="primary" id="orderTickets" data-tickets="auto" href="#" referrerpolicy="no-referrer" hidden>К билетам</a>
+            <button class="link" id="forget" hidden>Другая бронь</button>
+          </div>
+        </section>
+
+        <section class="glass" id="history" hidden>
+          <h2>История операций</h2>
+          <ul id="rows"></ul>
+          <p id="empty" hidden>Пополните баланс, и первая операция появится здесь.</p>
+          <button class="link" id="more" hidden>Показать ещё</button>
+        </section>
+      </div>
+      <noscript>Включите JavaScript, чтобы открыть кошелёк.</noscript>
+    </main>
+
+    <dialog id="topup" aria-labelledby="topupTitle">
+      <form id="topupForm">
+        <h2 id="topupTitle">Пополнение</h2>
+        <div class="presets" role="group" aria-label="Готовые суммы">
+          <button type="button" data-sum="100">100</button><button type="button" data-sum="200">200</button
+          ><button type="button" data-sum="500">500</button>
+        </div>
+        <label>Сумма, сомони<input id="sum" type="number" inputmode="numeric" min="1" max="10000" step="1" required value="100" /></label>
+        <p class="hint">Тестовое пополнение, карта не нужна.</p>
+        <p class="error" id="topupError" role="alert"></p>
+        <button class="primary" id="topupSubmit">Пополнить</button>
+        <button type="button" class="link" id="topupClose">Отмена</button>
+      </form>
+    </dialog>
+
+    <dialog id="result" aria-labelledby="resultTitle">
+      <div class="medal" aria-hidden="true">
+        <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" /><path id="resultMark" pathLength="1" /></svg>
+      </div>
+      <h2 id="resultTitle"></h2>
+      <p id="resultText"></p>
+      <a class="primary" id="resultTickets" data-tickets="ticket" href="#" referrerpolicy="no-referrer">К билетам</a>
+      <button class="primary" id="resultTopup">Пополнить</button>
+      <button class="link" id="resultClose">Остаться в кошельке</button>
+    </dialog>
+
+    <nav class="tabbar" aria-label="Разделы">
+      <a data-tickets="" href="#" aria-label="Афиша" title="Афиша" referrerpolicy="no-referrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5.2v-5.6a2.8 2.8 0 0 0-5.6 0V21H4a1 1 0 0 1-1-1z" />
+        </svg>
+      </a>
+      <a data-tickets="hall" href="#" aria-label="Зал" title="Зал" referrerpolicy="no-referrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 11V6.5A3.5 3.5 0 0 1 9.5 3h5A3.5 3.5 0 0 1 18 6.500V11" />
+          <path d="M5 10a2.2 2.2 0 0 1 2.2 2.200V14h9.600v-1.800A2.2 2.2 0 1 1 20 14.200V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.800A2.2 2.2 0 0 1 5 10ZM7 19v2M17 19v2" />
+        </svg>
+      </a>
+      <a data-tickets="ticket" href="#" aria-label="Билет" title="Билет" referrerpolicy="no-referrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 5h16a1 1 0 0 1 1 1v3.300a2.8 2.8 0 0 0 0 5.400V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3.300a2.8 2.8 0 0 0 0-5.400V6a1 1 0 0 1 1-1Z" />
+          <path d="M14.5 8.500v1m0 2v1m0 2v1" />
+        </svg>
+      </a>
+      <a href="/" aria-label="Кошелёк" title="Кошелёк" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 7V5a2 2 0 0 0-2-2H5.500a2.5 2.5 0 0 0 0 4H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5" />
+          <path class="cut" d="M16.5 14h.100" />
+        </svg>
+      </a>
+    </nav>
+  </body>
+</html>

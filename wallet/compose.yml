@@ -1,0 +1,46 @@
+# Отдельный проект: своя база, свой том, свои имена. С сервисом билетов
+# связан только по HTTP.
+name: concert-wallet
+services:
+  wallet-db:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    container_name: concert-wallet-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wallet
+      POSTGRES_DB: wallet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - wallet-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wallet"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  wallet-api:
+    build: .
+    image: concert-wallet-api
+    container_name: concert-wallet-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://wallet:${POSTGRES_PASSWORD}@wallet-db:5432/wallet
+      TEAM_TOKEN: ${TEAM_TOKEN:?Set TEAM_TOKEN}
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL}
+      TICKETS_URL: ${TICKETS_URL:?Set TICKETS_URL}
+      TICKETS_API_URL: ${TICKETS_API_URL:-}
+      WEBHOOK_URL: ${WEBHOOK_URL:?Set WEBHOOK_URL}
+      PAYMENT_TTL_SECONDS: ${PAYMENT_TTL_SECONDS:-300}
+    ports:
+      - "127.0.0.1:${WALLET_PORT:-8110}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 10s
+      start_period: 5s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      wallet-db:
+        condition: service_healthy
+volumes:
+  wallet-pgdata:
+    name: concert-wallet-pgdata
