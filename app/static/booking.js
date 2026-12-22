@@ -509,11 +509,9 @@ window.addEventListener('pageshow', (event) => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) resume();
 });
-api('/openapi.json')
-  .then((schema) => {
-    canPay = Object.keys(schema.paths).some(
-      (p) => /^\/bookings\/\{[^}]+\}\/pay$/.test(p) && schema.paths[p].post,
-    );
+api('/payment-status')
+  .then(({ enabled }) => {
+    canPay = enabled === true;
     if (online) render();
   })
   .catch(() => {});

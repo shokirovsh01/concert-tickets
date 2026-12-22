@@ -85,6 +85,11 @@ async def concert_page():
     )
 
 
+@app.get("/payment-status", include_in_schema=False)
+async def payment_status():
+    return {"enabled": app.state.payments is not None}
+
+
 @app.get("/wallet", include_in_schema=False)
 async def wallet():
     # Only the operator can configure a destination. Never forward booking IDs.
