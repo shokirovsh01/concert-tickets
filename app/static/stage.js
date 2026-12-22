@@ -39,6 +39,12 @@ export function createStage(canvas, choose, onHover, onFailure) {
     lilac = neon(0x8b7eff),
     blue = neon(0x4239a0);
   const beams = [];
+  // Two pools of light follow the outer beams above the stepped seating.
+  const bounce = [-1, 1].map(() => {
+    const lamp = new T.PointLight(0xad80ff, 4, 4.5, 1.6);
+    scene.add(lamp);
+    return lamp;
+  });
   const screen = document.createElement('canvas');
   screen.width = 1600;
   screen.height = 640;
@@ -172,7 +178,7 @@ export function createStage(canvas, choose, onHover, onFailure) {
         vertexShader:
           'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader:
-          'varying vec2 v; uniform vec3 tint;void main(){gl_FragColor=vec4(tint,0.46*pow(v.y,1.4));}',
+          'varying vec2 v; uniform vec3 tint;void main(){gl_FragColor=vec4(tint,0.40*pow(v.y,1.4)*(0.92+0.08*cos(v.x*75.398)));}',
       });
       const b = mesh(geo, mat, side * (3.8 + i * 2.1), 6.4, -4.7);
       beams.push({ b, i, side });
@@ -464,6 +470,12 @@ export function createStage(canvas, choose, onHover, onFailure) {
       dir
         .set(side * (i * 2.4 + 2 * Math.sin(elapsed * 0.61 + i)), -0.1, 2 + i * 1.8)
         .sub(b.position);
+      if (i === 2) {
+        const lamp = bounce[side < 0 ? 0 : 1];
+        lamp.position.copy(b.position).add(dir);
+        lamp.position.y = 2.6;
+        lamp.intensity = 4 + Math.sin(elapsed * 1.4 + side);
+      }
       b.scale.y = dir.length();
       b.quaternion.setFromUnitVectors(down, dir.normalize());
     }

@@ -1,9 +1,7 @@
-"""API интерфейса кошелька: вход, баланс, пополнение, история и оплата брони."""
-import asyncio
+"""API интерфейса кошелька: гостевые сессии, баланс, пополнение, история и оплата брони."""
 import hashlib
-import hmac
 from datetime import datetime, timezone
-from secrets import token_bytes, token_urlsafe
+from secrets import token_urlsafe
 from urllib.parse import parse_qs
 from uuid import UUID
 
@@ -28,11 +26,6 @@ router = APIRouter(prefix="/api", dependencies=[Depends(same_origin)], tags=["И
 handoff = APIRouter(tags=["Интерфейс"])
 
 
-class Credentials(BaseModel):
-    login: str = Field(pattern=r"^[A-Za-z0-9_.\-]{3,32}$")
-    password: str = Field(min_length=8, max_length=128)
-
-
 class TopUp(BaseModel):
     amount: int = Field(strict=True, ge=1, le=10_000)
     request_id: UUID
@@ -40,23 +33,6 @@ class TopUp(BaseModel):
 
 class OrderRef(BaseModel):
     order_id: UUID
-
-
-def scrypt(password, salt):
-    return hashlib.scrypt(password.encode(), salt=salt, n=2 ** 14, r=8, p=1)
-
-
-def hash_password(password):
-    salt = token_bytes(16)
-    return salt.hex() + "$" + scrypt(password, salt).hex()
-
-
-def verify(password, stored):
-    salt, expected = stored.split("$")
-    return hmac.compare_digest(scrypt(password, bytes.fromhex(salt)).hex(), expected)
-
-
-DUMMY = hash_password("no such account")
 
 
 def digest(token):
@@ -78,7 +54,7 @@ async def optional_account(request: Request):
 
 async def account(found=Depends(optional_account)):
     if not found:
-        raise HTTPException(401, "login_required")
+        raise HTTPException(401, "session_required")
     return found
 
 
@@ -92,55 +68,17 @@ async def open_session(db, state, response, account_id):
                         httponly=True, secure=state.secure, samesite="lax")
 
 
-@router.post("/register", status_code=201)
-async def register(body: Credentials, request: Request, response: Response):
-    state = request.app.state
-    password_hash = await asyncio.to_thread(hash_password, body.password)
-    async with state.pool.acquire() as db, db.transaction():
-        account_id = await db.fetchval("""
-            INSERT INTO accounts(login,password_hash) VALUES ($1,$2)
-            ON CONFLICT (login) DO NOTHING RETURNING id
-        """, body.login.lower(), password_hash)
-        if account_id is None:
-            raise HTTPException(409, "login_taken")
-        await open_session(db, state, response, account_id)
-    return {"ok": True}
-
-
-@router.post("/login")
-async def login(body: Credentials, request: Request, response: Response):
-    state = request.app.state
-    row = await state.pool.fetchrow("""
-        SELECT id, password_hash, locked_until>clock_timestamp() AS locked
-        FROM accounts WHERE login=$1
-    """, body.login.lower())
-    if row and row["locked"]:
-        raise HTTPException(429, "too_many_attempts")
-    # Для неизвестного логина считаем такой же хеш, чтобы время ответа его не выдавало.
-    valid = await asyncio.to_thread(verify, body.password, row["password_hash"] if row else DUMMY)
-    if not row or not valid:
-        if row:
-            await state.pool.execute("""
-                UPDATE accounts SET failed_logins=(failed_logins+1)%10, locked_until=
-                    CASE WHEN failed_logins>=9 THEN clock_timestamp()+interval '5 minutes' END
-                WHERE id=$1
-            """, row["id"])
-        raise HTTPException(401, "wrong_credentials")
-    async with state.pool.acquire() as db, db.transaction():
-        await db.execute("UPDATE accounts SET failed_logins=0, locked_until=NULL WHERE id=$1",
-                         row["id"])
-        await open_session(db, state, response, row["id"])
-    return {"ok": True}
-
-
-@router.post("/logout")
-async def logout(request: Request, response: Response):
-    state = request.app.state
-    token = request.cookies.get(session_cookie(state))
-    if token:
-        await state.pool.execute("DELETE FROM sessions WHERE token_hash=$1", digest(token))
-    response.delete_cookie(session_cookie(state), path="/", secure=state.secure, httponly=True)
-    response.delete_cookie(ORDER_COOKIE, path="/")
+@router.post("/guest")
+async def guest(request: Request, response: Response, me=Depends(optional_account)):
+    """Reuse the browser session. No client-supplied account ID or password."""
+    if not me:
+        state = request.app.state
+        async with state.pool.acquire() as db, db.transaction():
+            account_id = await db.fetchval("""
+                INSERT INTO accounts(login,password_hash)
+                VALUES ('guest-' || gen_random_uuid(), '!') RETURNING id
+            """)
+            await open_session(db, state, response, account_id)
     return {"ok": True}
 
 

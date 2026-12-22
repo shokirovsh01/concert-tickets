@@ -7,8 +7,8 @@
     <meta name="description" content="Кошелёк для оплаты билетов на концерт." />
     <title>Ритм · Кошелёк</title>
     <link rel="icon" href="/static/ritm.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/static/wallet.css?v=1" />
-    <script src="/static/wallet.js?v=1" type="module"></script>
+    <link rel="stylesheet" href="/static/wallet.css?v=2" />
+    <script src="/static/wallet.js?v=2" type="module"></script>
   </head>
   <body>
     <div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -49,29 +49,18 @@
               <i class="stripe"></i>
               <span class="backText">
                 <b>Учебный кошелёк</b>
-                <span>Баланс тестовый. Настоящие деньги здесь не принимаются и не списываются.</span>
+                <span>Тестовый баланс привязан к этому браузеру на 14 дней. Очистка cookie закроет доступ.</span>
               </span>
             </span>
           </button>
         </div>
         <div class="actions" id="actions" hidden>
           <button class="primary" id="openTopup">Пополнить</button>
-          <button class="ghost" id="logout">Выйти</button>
+
         </div>
       </div>
 
       <div class="right">
-        <section class="glass" id="auth" hidden>
-          <h1 id="authTitle">Вход в кошелёк</h1>
-          <form id="authForm">
-            <label>Логин<input id="login" name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+" title="Латинские буквы, цифры, точка, дефис и подчёркивание" autocapitalize="none" spellcheck="false" /></label>
-            <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128" /></label>
-            <p class="error" id="authError" role="alert"></p>
-            <button class="primary" id="authSubmit">Войти</button>
-          </form>
-          <button class="link" id="authSwitch">Создать кошелёк</button>
-        </section>
-
         <section class="glass" id="order" aria-live="polite" hidden>
           <div class="orderHead">
             <div><small id="orderLabel"></small><h2 id="orderTitle"></h2></div>

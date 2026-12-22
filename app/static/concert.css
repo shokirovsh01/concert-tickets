@@ -779,3 +779,9 @@ header {
 #passes[hidden]{display:none}
 #passes button {font:inherit; font-size:14px; font-variant-numeric:tabular-nums; background:#212334; color:#fff; border:1px solid #ffffff32; border-radius:18px; padding:10px 14px}
 #passes .current {color:#101420; background:#a5f6d9}
+
+#restore {max-width:460px; margin:20px auto; color:#c1b9f5; font-size:14px}
+#restore summary {cursor:pointer; padding:8px 0}
+#restore form {display:grid; gap:12px; margin-top:12px}
+#restore input {width:100%; min-width:0; padding:14px; background:#171527; color:white; font-size:16px; border-radius:14px; border:1px solid #8176aa}
+#restoreStatus {color:#ffbda8}

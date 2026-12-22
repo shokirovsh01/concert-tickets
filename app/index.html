@@ -11,8 +11,8 @@
     />
     <title>Ритм · Ночной импульс</title>
     <link rel="icon" href="/static/ritm.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/static/concert.css?v=5" />
-    <script src="/static/booking.js?v=5" type="module"></script>
+    <link rel="stylesheet" href="/static/concert.css?v=6" />
+    <script src="/static/booking.js?v=6" type="module"></script>
   </head>
   <body data-tab="home">
     <header>
@@ -141,6 +141,15 @@
           <span>Номер брони</span><code id="bookingId"></code>
         </div>
       </aside>
+      <details id="restore" hidden>
+        <summary>Открыть билет по номеру брони</summary>
+        <form id="restoreForm">
+          <label for="restoreId">Номер брони с другого устройства</label>
+          <input id="restoreId" required maxlength="38" autocomplete="off" spellcheck="false" placeholder="Вставьте номер брони" />
+          <button class="primary">Открыть билет</button>
+          <span id="restoreStatus" role="status"></span>
+        </form>
+      </details>
       <noscript>Включите JavaScript, чтобы выбрать место и забронировать билет.</noscript>
     </main>
 

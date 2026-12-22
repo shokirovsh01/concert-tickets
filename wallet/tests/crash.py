@@ -13,14 +13,13 @@ part = sys.argv[1]
 if part == "before":
     reset(hold=300, seats=COUNT)
     user = User(COUNT * 100)
-    print(json.dumps({"login": user.login, "password": user.password,
+    print(json.dumps({"session": user.http.cookies.get("wallet_session"),
                       "bookings": [book(n) for n in range(1, COUNT + 1)]}))
     sys.exit()
 
 saved = json.loads(sys.argv[2])
 http = httpx.Client(base_url=WALLET, headers={"Origin": WALLET}, timeout=30)
-login = {k: saved[k] for k in ("login", "password")}
-assert http.post("/api/login", json=login).status_code == 200
+http.cookies.set("wallet_session", saved["session"])
 
 
 def pay(booking):

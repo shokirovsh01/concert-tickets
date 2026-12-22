@@ -6,7 +6,6 @@ const row = (seat) => 'Ряд\u00a0' + Math.ceil(seat / 10) + ' · Место\u0
 
 let state = null,
   offset = 0,
-  registering = false,
   loading = false,
   again = false,
   busy = false;
@@ -36,9 +35,6 @@ async function api(method, path, body) {
   return data;
 }
 const texts = {
-  login_taken: 'Этот логин уже занят. Выберите другой.',
-  wrong_credentials: 'Неверный логин или пароль.',
-  too_many_attempts: 'Слишком много попыток. Подождите 5 минут.',
   booking_not_found: 'Такой брони нет. Проверьте номер на вкладке «Билет».',
   tickets_unavailable: 'Сайт билетов не отвечает. Деньги не списаны, попробуйте ещё раз.',
   booking_expired: 'Бронь закончилась. Деньги не списаны.',
@@ -131,7 +127,7 @@ function describe(order) {
   if (order.status === 'held') {
     if (waiting?.id === order.id)
       return { ...seat, text: 'Списываем деньги и ждём ответа сайта билетов.', pay: 'Подтверждаем…', state: 'waiting' };
-    if (!me) return { ...seat, text: 'Войдите в кошелёк, чтобы оплатить эту бронь.', tickets: true };
+    if (!me) return { ...seat, text: 'Разрешите cookie для оплаты.', tickets: true };
     const missing = state.price - me.balance;
     if (missing > 0)
       return { ...seat, text: 'Не хватает ' + money(missing) + '. Бронь сохранится до конца отсчёта.', pay: 'Пополнить', topup: true };
@@ -170,10 +166,9 @@ function describe(order) {
 function render() {
   if (!state) return;
   const { account, order } = state;
-  el('auth').hidden = !!account;
   el('actions').hidden = !account;
   el('history').hidden = !account;
-  el('holder').textContent = account?.login || 'Ваша карта';
+  el('holder').textContent = 'Гостевой кошелёк';
   el('digits').textContent = '•••• ' + (account?.card || '••••');
   showBalance(account?.balance || 0);
   const view = describe(order);
@@ -275,7 +270,15 @@ async function refresh() {
   loading = true;
   try {
     const before = state;
-    const next = await api('GET', '/state');
+    let next = await api('GET', '/state');
+    if (!next.account) {
+      const init = async () => {
+        await api('POST', '/guest');
+        return api('GET', '/state');
+      };
+      next = navigator.locks ? await navigator.locks.request('wallet-session', init) : await init();
+      if (!next.account) throw new Error('Cookies required');
+    }
     offset = Date.parse(next.server_time) - Date.now();
     state = next;
     el('offline').hidden = true;
@@ -312,26 +315,6 @@ async function act(work, errorId) {
     refresh();
   }
 }
-
-el('authSwitch').onclick = () => {
-  registering = !registering;
-  el('authTitle').textContent = registering ? 'Новый кошелёк' : 'Вход в кошелёк';
-  el('authSubmit').textContent = registering ? 'Создать кошелёк' : 'Войти';
-  el('authSwitch').textContent = registering ? 'У меня уже есть кошелёк' : 'Создать кошелёк';
-  el('password').autocomplete = registering ? 'new-password' : 'current-password';
-  el('authError').textContent = '';
-};
-el('authForm').onsubmit = (event) => {
-  event.preventDefault();
-  act(async () => {
-    await api('POST', registering ? '/register' : '/login', { login: el('login').value.trim(), password: el('password').value });
-    el('password').value = '';
-  }, 'authError');
-};
-el('logout').onclick = () => {
-  waiting = null;
-  act(() => api('POST', '/logout'), 'orderError');
-};
 
 function openTopup() {
   const missing = state?.order?.status === 'held' ? state.price - state.account.balance : 0;

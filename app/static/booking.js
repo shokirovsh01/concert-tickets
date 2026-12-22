@@ -130,6 +130,7 @@ el('walletLink').onclick = (e) => {
 
 const passes = new Map();
 function savePass(id, access) {
+  if (!access.valid_until) return;
   const item = {seat: access.seat_id, end: Date.parse(access.valid_until)};
   passes.set(id, item);
   try { localStorage.setItem('ritm.pass.' + id, JSON.stringify(item)); } catch {}
@@ -282,7 +283,7 @@ function unavailable() {
   showHall();
 }
 if (!wallet) {
-  import('./stage.js?v=3')
+  import('./stage.js?v=4')
     .then(({ createStage }) => {
       scene = createStage(el('room'), selectSeat, hover, unavailable);
       loading = false;
@@ -402,6 +403,7 @@ function render() {
   el('ticket').dataset.state = ended() ? 'ended' : booking?.status || 'draft';
   el('badge').hidden = !held();
   el('ticketTab').setAttribute('aria-label', held() ? 'Билет, ждёт оплаты' : 'Билет');
+  el('restore').hidden = tab !== 'ticket' || held();
   el('receipt').hidden = !booking || tab !== 'ticket';
   el('bookingId').textContent = booking?.id || '';
   el('choose').textContent = active() ? 'Открыть билет' : 'Выбрать место';
@@ -506,6 +508,39 @@ async function refresh() {
     }
   }
 }
+el('restoreForm').onsubmit = async (event) => {
+  event.preventDefault();
+  if (busy || held()) return;
+  const status = el('restoreStatus');
+  const id = el('restoreId').value.trim();
+  if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
+    status.textContent = 'Проверьте номер брони.';
+    return;
+  }
+  busy = true;
+  status.textContent = 'Проверяем билет…';
+  render();
+  try {
+    const access = await api('/bookings/' + id + '/ticket');
+    if (access.status !== 'active') {
+      status.textContent = 'Срок аренды истёк.';
+      return;
+    }
+    const current = await api('/bookings/' + id);
+    if (current.status !== 'paid') throw new Error();
+    remember(current);
+    ticket = access;
+    savePass(current.id, access);
+    notice = status.textContent = el('restoreId').value = '';
+    el('restore').open = false;
+  } catch (e) {
+    status.textContent = e.code === 404 ? 'Оплаченный билет не найден.' : 'Не удалось проверить билет. Повторите позже.';
+  } finally {
+    busy = false;
+    render();
+    refresh();
+  }
+};
 el('retry').onclick = () => {
   notice = '';
   refresh();

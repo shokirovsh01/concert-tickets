@@ -24,10 +24,9 @@ class User:
     def __init__(self, balance=0):
         self.http = httpx.Client(base_url=WALLET, headers={"Origin": WALLET}, timeout=30,
                                  limits=httpx.Limits(max_connections=100))
-        self.login = "u" + uuid4().hex[:12]
-        self.password = "secret-" + uuid4().hex
-        reply = self.http.post("/api/register", json={"login": self.login, "password": self.password})
-        assert reply.status_code == 201, reply.text
+        reply = self.http.post("/api/guest")
+        assert reply.status_code == 200, reply.text
+        self.login = self.state()["account"]["login"]
         if balance:
             assert self.top_up(balance).status_code == 201
 
@@ -320,22 +319,17 @@ def test_account_access():
         assert user.http.post("/api/topups", headers={"Origin": origin}, json={
             "amount": 1, "request_id": str(uuid4())}).status_code == 403
     assert user.balance == 100
-    cookie = user.http.cookies.get("wallet_session")
-    user.http.post("/api/logout")
-    old = httpx.get(WALLET + "/api/transactions", cookies={"wallet_session": cookie})
-    assert old.status_code == 401
+    stranger.cookies.set("wallet_session", "invalid")
+    assert stranger.get("/api/transactions").status_code == 401
 
 
-def test_login_and_lockout():
-    user = User(5)
-    again = httpx.Client(base_url=WALLET, headers={"Origin": WALLET}, timeout=30)
-    good = {"login": user.login.upper(), "password": user.password}
-    assert again.post("/api/login", json=good).status_code == 200
-    assert again.get("/api/state").json()["account"]["balance"] == 5
-    assert again.post("/api/register", json=good).status_code == 409
-    bad = {**good, "password": "wrong-password"}
-    assert [again.post("/api/login", json=bad).status_code for _ in range(11)] == [401] * 10 + [429]
-    assert again.post("/api/login", json=good).status_code == 429
+def test_guest_isolation_and_resume():
+    first, second = User(125), User(10)
+    assert first.login != second.login
+    assert first.http.post("/api/guest").status_code == 200
+    assert first.balance == 125 and second.balance == 10
+    for path in ("login", "logout", "register"):
+        assert first.http.post("/api/" + path).status_code == 404
 
 
 def test_handoff_from_tickets_site():
