@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, PositiveInt
 
 from app.bookings import RENTAL_SECONDS, release_elapsed
+from app.payments import payments_lifespan, router as payments_router
 
 
 class Seat(BaseModel):
@@ -66,10 +67,12 @@ async def lifespan(app):
             if not await db.fetchval("SELECT seconds FROM settings"):
                 await seed(db, 100, int(os.getenv("HOLD_SECONDS","300")))
         app.state.pool = pool
-        yield
+        async with payments_lifespan(app):
+            yield
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(payments_router)
 app.mount("/static", StaticFiles(directory=Path(__file__).with_name("static")), name="static")
 
 
