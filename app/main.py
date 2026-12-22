@@ -87,7 +87,8 @@ async def concert_page():
 
 @app.get("/payment-status", include_in_schema=False)
 async def payment_status():
-    return {"enabled": app.state.payments is not None}
+    return {"enabled": app.state.payments is not None,
+            "wallet": app.state.wallet_url.rstrip("/")}
 
 
 @app.get("/wallet", include_in_schema=False)

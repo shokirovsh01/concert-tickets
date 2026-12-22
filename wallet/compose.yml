@@ -4,7 +4,7 @@ name: concert-wallet
 services:
   wallet-db:
     image: ${POSTGRES_IMAGE:-postgres:16-alpine}
-    container_name: concert-wallet-db
+    container_name: ${COMPOSE_PROJECT_NAME:-concert-wallet}-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: wallet
@@ -19,8 +19,8 @@ services:
       retries: 30
   wallet-api:
     build: .
-    image: concert-wallet-api
-    container_name: concert-wallet-api
+    image: ${COMPOSE_PROJECT_NAME:-concert-wallet}-api
+    container_name: ${COMPOSE_PROJECT_NAME:-concert-wallet}-api
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://wallet:${POSTGRES_PASSWORD}@wallet-db:5432/wallet
@@ -43,4 +43,4 @@ services:
         condition: service_healthy
 volumes:
   wallet-pgdata:
-    name: concert-wallet-pgdata
+    name: ${COMPOSE_PROJECT_NAME:-concert-wallet}-pgdata

@@ -774,3 +774,8 @@ header {
     transition: none !important;
   }
 }
+
+#passes {max-width: 620px; margin: 12px auto; display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
+#passes[hidden]{display:none}
+#passes button {font:inherit; font-size:14px; font-variant-numeric:tabular-nums; background:#212334; color:#fff; border:1px solid #ffffff32; border-radius:18px; padding:10px 14px}
+#passes .current {color:#101420; background:#a5f6d9}

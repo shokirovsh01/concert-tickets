@@ -109,9 +109,75 @@ el('waves').innerHTML = Array.from({ length: 22 }, (_, n) => {
   const color = 'hsl(' + (290 - n * 2) + ' 90% ' + (72 - n * 1.5) + '%)';
   return '<path d="' + d + 'L610 530Z" stroke="' + color + '"/>';
 }).join('');
+let walletUrl = '';
+function openWallet() {
+  const form = document.createElement('form');
+  form.method = 'post';
+  form.action = walletUrl + '/connect';
+  const field = document.createElement('input');
+  field.type = 'hidden';
+  field.name = 'order_id';
+  field.value = booking.id;
+  form.append(field);
+  document.body.append(form);
+  form.submit();
+  form.remove();
+}
 el('walletLink').onclick = (e) => {
-  if (busy) e.preventDefault();
+  if (busy || (walletUrl && active())) e.preventDefault();
+  if (!busy && walletUrl && active()) openWallet();
 };
+
+const passes = new Map();
+function savePass(id, access) {
+  const item = {seat: access.seat_id, end: Date.parse(access.valid_until)};
+  passes.set(id, item);
+  try { localStorage.setItem('ritm.pass.' + id, JSON.stringify(item)); } catch {}
+}
+try {
+  for (const key of Object.keys(localStorage)) {
+    if (!/^ritm[.]pass[.][a-f0-9-]{36}$/.test(key)) continue;
+    const item = JSON.parse(localStorage.getItem(key));
+    if (Number.isInteger(item?.seat) && Number.isFinite(item.end)) passes.set(key.slice(10), item);
+  }
+} catch {}
+let passSignature;
+function showPasses() {
+  const box = el('passes');
+  box.hidden = tab !== 'ticket' || !passes.size;
+  if (box.hidden) return;
+  const now = Date.now() + offset;
+  for (const [id, item] of passes) {
+    if (item.end <= now) {
+      passes.delete(id);
+      try { localStorage.removeItem('ritm.pass.' + id); } catch {}
+    }
+  }
+  const signature = [...passes.keys()].join() + ':' + saved + busy + held() + pick;
+  if (signature !== passSignature) {
+    passSignature = signature;
+    box.replaceChildren();
+    for (const [id] of passes) {
+      const button = document.createElement('button');
+      button.disabled = busy || held() || id === saved || !!pick;
+      button.classList.toggle('current', id === saved);
+      button.onclick = () => {
+        if (saved || busy) return;
+        remember({id, status:'paid', seat_id: passes.get(id).seat});
+        render();
+        refresh();
+      };
+      box.append(button);
+    }
+  }
+  let i = 0;
+  for (const item of passes.values()) {
+    const seconds = Math.ceil((item.end - now) / 1000);
+    const label = 'Место ' + item.seat + ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
+    const button = box.children[i++];
+    if (button.textContent !== label) button.textContent = label;
+  }
+}
 
 async function api(url, post = false, body) {
   const reply = await fetch(url, {
@@ -264,6 +330,7 @@ function remaining() {
   return until ? Math.max(0, Date.parse(until) - Date.now() - offset) : 0;
 }
 function tick() {
+  showPasses();
   const until = deadline();
   el('countdown').hidden = !until;
   if (!until) return;
@@ -299,6 +366,7 @@ function actionLabel() {
     return payingSince ? 'Повторить оплату' : 'Оплатить 100 сомони';
   }
   if (paid() && !ticket) return 'Проверка билета…';
+  if (paid() && !ended()) return 'Купить ещё билет';
   if (booking) return 'Выбрать другое место';
   if (!online) return 'Обновить';
   if (pick) return 'Забронировать';
@@ -365,7 +433,7 @@ function render() {
       ? 'Возвращено'
       : '1 билет';
   const action = el('action');
-  action.hidden = wallet || !!(paid() && ticket?.valid_until && !ended());
+  action.hidden = wallet;
   el('ticket').classList.toggle('no-action', action.hidden);
   action.textContent = actionLabel();
   action.disabled =
@@ -420,6 +488,7 @@ async function refresh() {
       } else {
         booking = current;
         ticket = access;
+        if (access?.status === 'active') savePass(current.id, access);
       }
     }
     if (pick && !seats.some((s) => s.id === pick && s.status === 'free')) {
@@ -460,6 +529,10 @@ el('action').onclick = async () => {
   if (!booking && !pick) {
     go('hall');
     suggest();
+    return;
+  }
+  if (held() && walletUrl && canPay) {
+    openWallet();
     return;
   }
   const paying = held();
@@ -510,7 +583,8 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) resume();
 });
 api('/payment-status')
-  .then(({ enabled }) => {
+  .then(({ enabled, wallet }) => {
+    walletUrl = wallet || '';
     canPay = enabled === true;
     if (online) render();
   })
