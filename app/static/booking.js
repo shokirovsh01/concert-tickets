@@ -70,7 +70,7 @@ function waitForPayment(since) {
 }
 const waiting = () => payingSince > 0 && Date.now() - payingSince < PAY_WAIT;
 
-const titles = { home: 'Ночной импульс', hall: 'Зал', ticket: 'Билет', wallet: 'Кошелёк' };
+const titles = { home: 'Ночной импульс', hall: 'Зал', ticket: 'Мои билеты', wallet: 'Кошелёк' };
 function openTab() {
   const name = location.hash.replace(/^#\//, '');
   const next = wallet && !name ? 'wallet' : name in titles ? name : 'home';
@@ -111,35 +111,54 @@ el('waves').innerHTML = Array.from({ length: 22 }, (_, n) => {
 }).join('');
 let walletUrl = '';
 function openWallet() {
-  const form = document.createElement('form');
-  form.method = 'post';
-  form.action = walletUrl + '/connect';
-  const field = document.createElement('input');
-  field.type = 'hidden';
-  field.name = 'order_id';
-  field.value = booking.id;
-  form.append(field);
-  document.body.append(form);
-  form.submit();
-  form.remove();
+  location.assign(walletUrl + '/#new');
 }
 el('walletLink').onclick = (e) => {
-  if (busy || (walletUrl && active())) e.preventDefault();
-  if (!busy && walletUrl && active()) openWallet();
+  if (busy || (walletUrl && held())) e.preventDefault();
+  if (!busy && walletUrl && held()) openWallet();
+};
+el('copyCode').onclick = async () => {
+  const code = el('bookingId');
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    el('copyCode').textContent = 'Скопировано';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    el('copyCode').textContent = 'Скопируйте выделенный код';
+  }
 };
 
+// Share one anonymous ID across tabs, including concurrent first visits.
+function initGuest() {
+  const key = 'ritm.guest';
+  const existing = localStorage.getItem(key);
+  if (/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(existing)) return existing;
+  const id = crypto.randomUUID();
+  localStorage.setItem(key, id);
+  return id;
+}
+const guest = (navigator.locks
+  ? navigator.locks.request('ritm.guest', initGuest)
+  : Promise.resolve().then(initGuest)
+).catch(() => null);
+
 const passes = new Map();
-function savePass(id, access) {
-  if (!access.valid_until) return;
-  const item = {seat: access.seat_id, end: Date.parse(access.valid_until)};
+function savePass(id, access, imported = false) {
+  const item = {seat: access.seat_id, end: access.valid_until ? Date.parse(access.valid_until) : null};
+  if (passes.get(id)?.seat === item.seat && passes.get(id).end === item.end) return;
   passes.set(id, item);
+  if (!imported) return;
   try { localStorage.setItem('ritm.pass.' + id, JSON.stringify(item)); } catch {}
 }
 try {
   for (const key of Object.keys(localStorage)) {
     if (!/^ritm[.]pass[.][a-f0-9-]{36}$/.test(key)) continue;
     const item = JSON.parse(localStorage.getItem(key));
-    if (Number.isInteger(item?.seat) && Number.isFinite(item.end)) passes.set(key.slice(10), item);
+    if (Number.isInteger(item?.seat) && (item.end === null || Number.isFinite(item.end))) passes.set(key.slice(10), item);
   }
 } catch {}
 let passSignature;
@@ -149,7 +168,7 @@ function showPasses() {
   if (box.hidden) return;
   const now = Date.now() + offset;
   for (const [id, item] of passes) {
-    if (item.end <= now) {
+    if (item.end !== null && item.end <= now) {
       passes.delete(id);
       try { localStorage.removeItem('ritm.pass.' + id); } catch {}
     }
@@ -163,7 +182,7 @@ function showPasses() {
       button.disabled = busy || held() || id === saved || !!pick;
       button.classList.toggle('current', id === saved);
       button.onclick = () => {
-        if (saved || busy) return;
+        if (held() || busy) return;
         remember({id, status:'paid', seat_id: passes.get(id).seat});
         render();
         refresh();
@@ -174,7 +193,7 @@ function showPasses() {
   let i = 0;
   for (const item of passes.values()) {
     const seconds = Math.ceil((item.end - now) / 1000);
-    const label = 'Место ' + item.seat + ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
+    const label = 'Место ' + item.seat + (item.end === null ? ' · Оплачено' : ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0'));
     const button = box.children[i++];
     if (button.textContent !== label) button.textContent = label;
   }
@@ -184,7 +203,7 @@ async function api(url, post = false, body) {
   const reply = await fetch(url, {
     method: post ? 'POST' : 'GET',
     cache: 'no-store',
-    headers: body ? { 'Content-Type': 'application/json' } : {},
+    headers: url === '/my-bookings' ? { 'X-Guest-Id': await guest } : body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(12000),
   });
@@ -204,7 +223,7 @@ const paid = () => booking?.status === 'paid';
 const ended = () => ticket?.status === 'ended';
 const active = () => held() || (paid() && !ended());
 const selection = () => (active() ? booking.seat_id : pick);
-const canChoose = () => !busy && online && !active();
+const canChoose = () => !busy && online && !held() && (!paid() || !!ticket);
 const row = (id) => Math.ceil(id / 10);
 
 function selectSeat(id) {
@@ -364,6 +383,7 @@ function actionLabel() {
   if (held()) {
     if (!canPay) return 'Оплата недоступна';
     if (waiting()) return 'Ждём подтверждения…';
+    if (walletUrl) return 'Перейти в кошелёк';
     return payingSince ? 'Повторить оплату' : 'Оплатить 100 сомони';
   }
   if (paid() && !ticket) return 'Проверка билета…';
@@ -384,6 +404,7 @@ function message() {
       : 'Покупка подтверждена.';
   if (held()) {
     if (!canPay) return 'Оплата пока недоступна. После окончания брони место освободится.';
+    if (walletUrl) return 'Скопируйте код, вставьте его в кошельке и оплатите до конца отсчёта.';
     if (waiting()) return 'Платёж отправлен. Страница обновится сама.';
     return payingSince
       ? 'Подтверждения пока нет. Новый платёж создаётся, только если прошлый отклонён.'
@@ -402,10 +423,13 @@ function render() {
   el('walletLink').setAttribute('aria-disabled', String(busy));
   el('ticket').dataset.state = ended() ? 'ended' : booking?.status || 'draft';
   el('badge').hidden = !held();
-  el('ticketTab').setAttribute('aria-label', held() ? 'Билет, ждёт оплаты' : 'Билет');
+  el('ticketTab').setAttribute('aria-label', held() ? 'Мои билеты, ждёт оплаты' : 'Мои билеты');
   el('restore').hidden = tab !== 'ticket' || held();
   el('receipt').hidden = !booking || tab !== 'ticket';
-  el('bookingId').textContent = booking?.id || '';
+  if (el('bookingId').textContent !== (booking?.id || '')) {
+    el('bookingId').textContent = booking?.id || '';
+    el('copyCode').textContent = 'Скопировать код';
+  }
   el('choose').textContent = active() ? 'Открыть билет' : 'Выбрать место';
   el('choose').href = active() ? '/#/ticket' : '/#/hall';
   el('terms').textContent = priceTerms();
@@ -463,9 +487,25 @@ async function refresh() {
     return;
   }
   refreshing = true;
-  const before = saved;
+  let before = saved;
   try {
-    const list = await api('/seats');
+    const id = await guest;
+    const [list, mine] = await Promise.all([api('/seats'), id ? api('/my-bookings') : []]);
+    if (busy || saved !== before) return;
+    const sold = new Set(list.filter((seat) => seat.status === 'sold').map((seat) => seat.id));
+    for (const [key, item] of passes) {
+      if (!sold.has(item.seat)) {
+        passes.delete(key);
+        try { localStorage.removeItem('ritm.pass.' + key); } catch {}
+      }
+    }
+    for (const item of mine) {
+      if (item.status === 'paid') savePass(item.id, item);
+      else if (item.id !== before) {
+        remember(item);
+        before = item.id;
+      }
+    }
     let current = null,
       access = null;
     if (before) {
@@ -490,7 +530,7 @@ async function refresh() {
       } else {
         booking = current;
         ticket = access;
-        if (access?.status === 'active') savePass(current.id, access);
+        if (access?.status === 'active') savePass(current.id, access, !mine.some((item) => item.id === current.id));
       }
     }
     if (pick && !seats.some((s) => s.id === pick && s.status === 'free')) {
@@ -530,7 +570,7 @@ el('restoreForm').onsubmit = async (event) => {
     if (current.status !== 'paid') throw new Error();
     remember(current);
     ticket = access;
-    savePass(current.id, access);
+    savePass(current.id, access, true);
     notice = status.textContent = el('restoreId').value = '';
     el('restore').open = false;
   } catch (e) {
@@ -575,9 +615,14 @@ el('action').onclick = async () => {
   notice = '';
   render();
   try {
+    const guestId = await guest;
+    if (!paying && !guestId) {
+      notice = 'Для бронирования разрешите хранение данных сайта и откройте его по HTTPS или на localhost.';
+      return;
+    }
     const result = paying
       ? await api('/bookings/' + booking.id + '/pay', true)
-      : await api('/bookings', true, { seat_id: pick });
+      : await api('/bookings', true, { seat_id: pick, guest_id: guestId });
     remember(result);
     waitForPayment(paying && held() ? Date.now() : 0);
     if (!paying) go('ticket');

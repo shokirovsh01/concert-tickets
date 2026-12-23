@@ -83,36 +83,9 @@ docker compose -f wallet/compose.yml --env-file wallet/.env up -d --build --wait
 5. В `.env` сервиса билетов указать `PAYMENT_URL=https://адрес` и `WALLET_URL=https://адрес/`, затем обновить только API: `docker compose up -d --no-deps --wait api`. API и интерфейс живут на одном адресе.
 6. Проверить `/health`, затем пополнение и покупку одного билета. В логе `docker logs concert-wallet-api` должен появиться webhook с ответом 200. Если там 403, запросы между серверами задерживает Cloudflare.
 
-## Переход из билетов без копирования номера
+## Переход из билетов
 
-Сейчас ссылка «Кошелёк» на сайте билетов не передаёт бронь, и номер нужно вставить один раз. Дальше кошелёк помнит его. Чтобы бронь открывалась сама, нужна правка в файлах shokirovsh01. Она **не внесена** и ждёт согласования.
-
-`app/main.py`, `payment_status`:
-
-```python
-return {"enabled": app.state.payments is not None, "wallet_url": app.state.wallet_url}
-```
-
-`app/static/booking.js`: сохранить `wallet_url` из ответа `/payment-status` в `walletUrl` и дополнить обработчик ссылки.
-
-```js
-el('walletLink').onclick = (e) => {
-  if (busy) return e.preventDefault();
-  if (!held() || !walletUrl) return;
-  e.preventDefault();
-  const form = document.createElement('form');
-  form.method = 'post';
-  form.action = new URL('/connect', walletUrl);
-  const field = document.createElement('input');
-  field.name = 'order_id';
-  field.value = booking.id;
-  form.append(field);
-  document.body.append(form);
-  form.submit();
-};
-```
-
-Номер идёт в теле запроса, в ссылке и истории браузера его нет. Кошелёк принимает форму только от `TICKETS_URL` и лишь показывает бронь, списание требует кнопки.
+При переходе с бронью открывается форма ввода кода. Код в ссылку не попадает. После проверки номера требуется отдельное подтверждение оплаты. Старый маршрут `POST /connect` сохранён для совместимости. В локальном режиме `compose.local.yml` параметр `DEMO_CREDIT` задаёт начальное тестовое пополнение нового гостя. В отдельном сервисе по умолчанию баланс нулевой.
 
 ## Проверка
 

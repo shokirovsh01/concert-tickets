@@ -17,6 +17,7 @@ from app.payments import payments_lifespan, router as payments_router
 
 class Seat(BaseModel):
     seat_id: int
+    guest_id: UUID | None = None
 
 
 class Reset(BaseModel):
@@ -57,11 +58,14 @@ async def lifespan(app):
                     status text NOT NULL CHECK(status IN ('held','paid','expired','refunded')),
                     expires_at timestamptz NOT NULL);
                 ALTER TABLE bookings
+                    ADD COLUMN IF NOT EXISTS guest_id uuid,
                     ADD COLUMN IF NOT EXISTS paid_at timestamptz,
                     ADD COLUMN IF NOT EXISTS rental_ends_at timestamptz,
                     ADD COLUMN IF NOT EXISTS released_at timestamptz;
                 CREATE UNIQUE INDEX IF NOT EXISTS seat_owner_active ON bookings(seat_id)
                     WHERE released_at IS NULL AND status IN ('held','paid');
+                CREATE INDEX IF NOT EXISTS guest_bookings ON bookings(guest_id, status)
+                    WHERE guest_id IS NOT NULL;
                 DROP INDEX IF EXISTS seat_owner;
             """)
             if not await db.fetchval("SELECT seconds FROM settings"):
@@ -128,21 +132,42 @@ async def seats(response: Response):
 async def reserve(body: Seat):
     async with app.state.pool.acquire() as db, db.transaction():
         await db.execute("SELECT pg_advisory_xact_lock_shared(74001)")
+        if body.guest_id:
+            # Serialize reservations from different tabs even for different seats.
+            await db.execute("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 1))",
+                             body.guest_id)
+            if await db.fetchval("""
+                SELECT EXISTS(SELECT FROM bookings WHERE guest_id=$1 AND status='held'
+                              AND expires_at>clock_timestamp())
+            """, body.guest_id):
+                raise HTTPException(409, "active_booking")
         if not 1 <= body.seat_id <= 2147483647 or not await db.fetchval(
             "SELECT true FROM seats WHERE id=$1 FOR UPDATE", body.seat_id
         ):
             raise HTTPException(404)
         await release_elapsed(db, body.seat_id)
         row = await db.fetchrow("""
-            INSERT INTO bookings(seat_id,status,expires_at)
-            SELECT $1::int,'held',clock_timestamp()+seconds*interval '1 second' FROM settings
+            INSERT INTO bookings(seat_id,status,expires_at,guest_id)
+            SELECT $1::int,'held',clock_timestamp()+seconds*interval '1 second',$2::uuid FROM settings
             ON CONFLICT (seat_id) WHERE released_at IS NULL AND status IN ('held','paid')
             DO NOTHING
             RETURNING id,seat_id,status,expires_at
-        """, body.seat_id)
+        """, body.seat_id, body.guest_id)
         if row is None:
             raise HTTPException(409)
         return serialize(row)
+
+
+@app.get("/my-bookings")
+async def my_bookings(response: Response, x_guest_id: UUID = Header()):
+    response.headers["Cache-Control"] = "no-store"
+    return [serialize(row) for row in await app.state.pool.fetch("""
+        SELECT id,seat_id,status,expires_at,rental_ends_at AS valid_until
+        FROM bookings WHERE guest_id=$1 AND released_at IS NULL AND
+            ((status='held' AND expires_at>statement_timestamp()) OR
+             (status='paid' AND (rental_ends_at IS NULL OR rental_ends_at>statement_timestamp())))
+        ORDER BY paid_at, id
+    """, x_guest_id)]
 
 
 @app.get("/bookings/{id}")

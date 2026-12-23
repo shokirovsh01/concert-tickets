@@ -58,3 +58,4 @@ issues=$(query < tests/integrity.sql)
 test -z "$issues" || { echo "$issues"; exit 1; }
 dc exec -T api python - < tests/bookings.py
 dc exec -T api python - < tests/rental.py
+dc exec -T api python - < tests/guest_checkout.py

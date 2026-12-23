@@ -785,3 +785,12 @@ header {
 #restore form {display:grid; gap:12px; margin-top:12px}
 #restore input {width:100%; min-width:0; padding:14px; background:#171527; color:white; font-size:16px; border-radius:14px; border:1px solid #8176aa}
 #restoreStatus {color:#ffbda8}
+#copyCode {
+  margin-top: 10px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--lime);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}

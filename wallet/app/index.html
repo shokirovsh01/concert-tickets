@@ -8,7 +8,7 @@
     <title>Ритм · Кошелёк</title>
     <link rel="icon" href="/static/ritm.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/wallet.css?v=2" />
-    <script src="/static/wallet.js?v=2" type="module"></script>
+    <script src="/static/wallet.js?v=3" type="module"></script>
   </head>
   <body>
     <div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -18,7 +18,7 @@
           <path d="M3 14v5m6-11v16m7-21v26m7-20v14m6-10v6" /></svg
         >Кошелёк</span
       >
-      <a class="pill" data-tickets="auto" href="#" referrerpolicy="no-referrer">К билетам</a>
+      <a class="pill" data-tickets="auto" href="#" referrerpolicy="no-referrer">Мои билеты</a>
     </header>
     <main>
       <p id="offline" role="status" hidden>Нет связи с кошельком. Повторяем подключение.</p>
@@ -68,13 +68,13 @@
           </div>
           <p id="orderText"></p>
           <form id="orderForm" hidden>
-            <label>Номер брони<input id="orderInput" autocomplete="off" spellcheck="false" placeholder="Вставьте номер" required /></label>
-            <button class="ghost">Найти</button>
+            <label>Код брони<input id="orderInput" autocomplete="off" spellcheck="false" placeholder="Вставьте код" required /></label>
+            <button class="ghost">Показать билет</button>
           </form>
           <p class="error" id="orderError" role="alert"></p>
           <div class="orderActions">
             <button class="primary" id="pay" hidden></button>
-            <a class="primary" id="orderTickets" data-tickets="auto" href="#" referrerpolicy="no-referrer" hidden>К билетам</a>
+            <a class="primary" id="orderTickets" data-tickets="auto" href="#" referrerpolicy="no-referrer" hidden>Мои билеты</a>
             <button class="link" id="forget" hidden>Другая бронь</button>
           </div>
         </section>
@@ -110,7 +110,7 @@
       </div>
       <h2 id="resultTitle"></h2>
       <p id="resultText"></p>
-      <a class="primary" id="resultTickets" data-tickets="ticket" href="#" referrerpolicy="no-referrer">К билетам</a>
+      <a class="primary" id="resultTickets" data-tickets="ticket" href="#" referrerpolicy="no-referrer">Мои билеты</a>
       <button class="primary" id="resultTopup">Пополнить</button>
       <button class="link" id="resultClose">Остаться в кошельке</button>
     </dialog>

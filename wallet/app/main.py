@@ -44,6 +44,9 @@ async def lifespan(app):
         raise RuntimeError("Missing TEAM_TOKEN")
     state.token = token.encode()
     state.ttl = int(os.getenv("PAYMENT_TTL_SECONDS", "300"))
+    state.demo_credit = int(os.getenv("DEMO_CREDIT", "0"))
+    if not 0 <= state.demo_credit <= 10_000:
+        raise ValueError("DEMO_CREDIT must be between 0 and 10000")
     _, state.origin = address("PUBLIC_URL")
     state.secure = state.origin.startswith("https:")
     state.tickets_url, state.tickets_origin = address("TICKETS_URL")

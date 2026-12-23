@@ -11,8 +11,8 @@
     />
     <title>Ритм · Ночной импульс</title>
     <link rel="icon" href="/static/ritm.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/static/concert.css?v=6" />
-    <script src="/static/booking.js?v=6" type="module"></script>
+    <link rel="stylesheet" href="/static/concert.css?v=7" />
+    <script src="/static/booking.js?v=7" type="module"></script>
   </head>
   <body data-tab="home">
     <header>
@@ -56,8 +56,8 @@
             <h2>Как купить билет</h2>
             <ol>
               <li>Выберите кресло в 3D-зале или на схеме</li>
-              <li>Забронируйте его, и начнётся отсчёт на оплату</li>
-              <li>Оплатите до конца отсчёта. Если деньги придут позже, вернём всю сумму</li>
+              <li>Забронируйте одно место и скопируйте код брони</li>
+              <li>Вставьте код в кошельке и оплатите за 5 минут без регистрации. Затем можно купить ещё билет</li>
             </ol>
           </div>
         </div>
@@ -133,12 +133,13 @@
         <div class="total">
           <span id="priceLabel">1 билет</span><strong id="price">100 сомони</strong>
         </div>
+        <div id="receipt" hidden>
+          <span>Код брони</span><code id="bookingId"></code>
+          <button id="copyCode" type="button">Скопировать код</button>
+        </div>
         <button id="action" class="primary" disabled>Забронировать</button>
         <div class="message">
           <span role="status" id="note"></span><button id="retry" hidden>Обновить</button>
-        </div>
-        <div id="receipt" hidden>
-          <span>Номер брони</span><code id="bookingId"></code>
         </div>
       </aside>
       <details id="restore" hidden>
@@ -167,7 +168,7 @@
           />
         </svg>
       </a>
-      <a href="/#/ticket" data-tab="ticket" aria-label="Билет" title="Билет" id="ticketTab">
+      <a href="/#/ticket" data-tab="ticket" aria-label="Мои билеты" title="Мои билеты" id="ticketTab">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M4 5h16a1 1 0 0 1 1 1v3.300a2.8 2.8 0 0 0 0 5.400V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3.300a2.8 2.8 0 0 0 0-5.400V6a1 1 0 0 1 1-1Z"

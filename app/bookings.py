@@ -5,7 +5,7 @@ from uuid import UUID
 
 import asyncpg
 
-RENTAL_SECONDS = int(os.getenv("RENTAL_SECONDS", "300"))
+RENTAL_SECONDS = int(os.getenv("RENTAL_SECONDS", "0"))
 if not 0 <= RENTAL_SECONDS <= 2_147_483_647:
     raise ValueError("RENTAL_SECONDS must be a non-negative PostgreSQL integer")
 

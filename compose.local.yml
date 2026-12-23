@@ -1,0 +1,35 @@
+# Local guest checkout. Run alongside docker-compose.yml.
+services:
+  api:
+    environment:
+      PAYMENT_URL: http://wallet-api:8000
+      WALLET_URL: http://127.0.0.1:${WALLET_PORT:-8110}
+      RENTAL_SECONDS: "0"
+  wallet-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - wallet-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  wallet-api:
+    build: ./wallet
+    ports:
+      - "127.0.0.1:${WALLET_PORT:-8110}:8000"
+    depends_on:
+      wallet-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@wallet-db:5432/postgres
+      TEAM_TOKEN: ${TEAM_TOKEN:?Set TEAM_TOKEN}
+      PUBLIC_URL: http://127.0.0.1:${WALLET_PORT:-8110}
+      TICKETS_URL: http://127.0.0.1:${API_PORT:-8000}
+      TICKETS_API_URL: http://api:8000
+      WEBHOOK_URL: http://api:8000/webhooks/payment
+      DEMO_CREDIT: "1000"
+volumes:
+  wallet-pgdata:

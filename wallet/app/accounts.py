@@ -3,7 +3,7 @@ import hashlib
 from datetime import datetime, timezone
 from secrets import token_urlsafe
 from urllib.parse import parse_qs
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
@@ -78,6 +78,8 @@ async def guest(request: Request, response: Response, me=Depends(optional_accoun
                 INSERT INTO accounts(login,password_hash)
                 VALUES ('guest-' || gen_random_uuid(), '!') RETURNING id
             """)
+            if state.demo_credit:
+                await ledger.top_up(db, account_id, state.demo_credit, uuid4())
             await open_session(db, state, response, account_id)
     return {"ok": True}
 

@@ -1,3 +1,5 @@
+let enteringCode = location.hash === '#new';
+if (enteringCode) window.history.replaceState(null, '', location.pathname);
 const el = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const number = new Intl.NumberFormat('ru-RU');
@@ -35,7 +37,7 @@ async function api(method, path, body) {
   return data;
 }
 const texts = {
-  booking_not_found: 'Такой брони нет. Проверьте номер на вкладке «Билет».',
+  booking_not_found: 'Такой брони нет. Проверьте код в разделе «Мои билеты».',
   tickets_unavailable: 'Сайт билетов не отвечает. Деньги не списаны, попробуйте ещё раз.',
   booking_expired: 'Бронь закончилась. Деньги не списаны.',
   already_paid: 'Эта бронь уже оплачена.',
@@ -118,12 +120,12 @@ function describe(order) {
   if (!order)
     return {
       title: 'Оплатить билет',
-      text: 'Скопируйте номер брони на вкладке «Билет» и вставьте его сюда.',
+      text: 'Вставьте код из раздела «Мои билеты». Регистрация не нужна.',
       form: true,
     };
   if (order.status === 'unavailable')
     return { label: 'Бронь', title: 'Нет связи с билетами', text: 'Проверяем бронь. Пока списать деньги нельзя.' };
-  const seat = { label: 'Партер', title: row(order.seat_id) };
+  const seat = { label: 'Ночной импульс · Партер · ' + money(state.price), title: row(order.seat_id) };
   if (order.status === 'held') {
     if (waiting?.id === order.id)
       return { ...seat, text: 'Списываем деньги и ждём ответа сайта билетов.', pay: 'Подтверждаем…', state: 'waiting' };
@@ -280,6 +282,7 @@ async function refresh() {
       if (!next.account) throw new Error('Cookies required');
     }
     offset = Date.parse(next.server_time) - Date.now();
+    if (enteringCode) next.order = null;
     state = next;
     el('offline').hidden = true;
     if (before?.account?.login !== next.account?.login) {
@@ -351,11 +354,12 @@ el('orderForm').onsubmit = (event) => {
   event.preventDefault();
   const found = el('orderInput').value.match(/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}/i);
   if (!found) {
-    el('orderError').textContent = 'Это не похоже на номер брони. Скопируйте его целиком.';
+    el('orderError').textContent = 'Это не похоже на код брони. Скопируйте его целиком.';
     return;
   }
   act(async () => {
     await api('PUT', '/order', { order_id: found[0] });
+    enteringCode = false;
     el('orderInput').value = '';
   }, 'orderError');
 };

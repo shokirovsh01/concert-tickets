@@ -12,6 +12,7 @@ from app.main import Seat, app, booking, reserve, seats, ticket
 
 
 async def check():
+    transitions.RENTAL_SECONDS = 300  # Explicitly test optional rental mode.
     # A temporary schema keeps simulated payments out of the application tables.
     async with asyncpg.create_pool(os.environ["DATABASE_URL"], min_size=1, max_size=1) as pool:
         app.state.pool = pool
