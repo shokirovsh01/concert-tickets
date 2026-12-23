@@ -1,6 +1,10 @@
 #!/bin/sh
 # Isolated Compose project. No writes to the development database.
 set -eu
+case ${1:-all} in
+    all|300) ;;
+    *) echo "Usage: sh tests/check.sh [300]" >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")/.."
 export POSTGRES_PASSWORD=$(openssl rand -hex 24)
 export TEAM_TOKEN=$(openssl rand -hex 32)
@@ -8,12 +12,22 @@ export DATABASE_URL="postgresql://postgres:$POSTGRES_PASSWORD@db:5432/postgres"
 suffix=$(openssl rand -hex 6)
 project="ticketcheck${suffix}"
 dc() {
+    if [ -n "${SSL_CERT_FILE:-}" ] && [ -f "$SSL_CERT_FILE" ]; then
+        set -- -f tests/compose.ca.yml "$@"
+    fi
     docker compose --env-file .env.example -p "$project" -f tests/compose.yml "$@"
 }
 # Only the disposable, randomly named Compose project is torn down.
 test -z "$(dc ps -a -q)"
 trap 'dc down --timeout 5' EXIT
 dc up -d --build --wait --wait-timeout 90
+run_guest_load() {
+    dc exec -T -e "RITM_TEST_PROJECT=$project" api python - < tests/guests_300.py
+}
+if [ "${1:-all}" = 300 ]; then
+    run_guest_load
+    exit 0
+fi
 dc exec -T api python - <<'PY'
 from urllib.request import urlopen
 from pathlib import Path
@@ -67,3 +81,4 @@ test -z "$issues" || { echo "$issues"; exit 1; }
 dc exec -T api python - < tests/bookings.py
 dc exec -T api python - < tests/rental.py
 dc exec -T api python - < tests/guest_checkout.py
+run_guest_load

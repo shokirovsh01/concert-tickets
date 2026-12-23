@@ -1,0 +1,8 @@
+# Trust the host CA bundle during dependency installation only.
+services:
+  api:
+    build:
+      secrets: [pip_ca]
+secrets:
+  pip_ca:
+    file: ${SSL_CERT_FILE:?Set SSL_CERT_FILE to the trusted CA bundle}
