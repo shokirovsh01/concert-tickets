@@ -3,7 +3,7 @@ import logging
 from secrets import compare_digest
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from app import ledger
@@ -48,9 +48,16 @@ async def create_payment(body: Order, request: Request):
 
 
 @router.get("/payments", response_model=list[Payment])
-async def list_payments(order_id: UUID, request: Request):
-    rows = await request.app.state.pool.fetch(
-        "SELECT * FROM payments WHERE order_id=$1 ORDER BY id", order_id)
+async def list_payments(order_id: UUID, request: Request, response: Response):
+    # Wait out an in-flight create before reporting an empty ledger. A later
+    # concurrent create will serialize on the same lock and reuse the live payment.
+    async with request.app.state.pool.acquire() as db, db.transaction():
+        await ledger.lock_order(db, order_id)
+        rows = await db.fetch(
+            "SELECT * FROM payments WHERE order_id=$1 ORDER BY id", order_id)
+    response.headers["Cache-Control"] = "no-store"
+    if not rows:
+        response.headers["X-Ritm-Can-Retry-Order"] = str(order_id)
     return [dict(row) for row in rows]
 
 

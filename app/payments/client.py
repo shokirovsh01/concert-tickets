@@ -106,7 +106,11 @@ class ProviderClient:
         return payment_id
 
     async def list(self, order_id: UUID) -> list[Payment]:
-        """GET /payments?order_id=... Чужие заказы в ответе считаем ошибкой."""
+        payments, _ = await self.lookup(order_id)
+        return payments
+
+    async def lookup(self, order_id: UUID) -> tuple[list[Payment], bool]:
+        """Only our wallet explicitly guarantees safe replay for an absent order."""
         reply = await self._send("GET", "/payments", 200, f"order={order_id}",
                                  params={"order_id": str(order_id)})
         raw = self._json(reply)
@@ -115,7 +119,8 @@ class ProviderClient:
         payments = [parse_payment(item) for item in raw]
         if any(p.order_id != order_id for p in payments):
             raise OutcomeUnknown("payment of another order in response")
-        return payments
+        retry = not payments and reply.headers.get("X-Ritm-Can-Retry-Order") == str(order_id)
+        return payments, retry
 
     async def refund(self, payment_id: str):
         """POST /refunds. 201 по ТЗ означает, что деньги возвращены."""

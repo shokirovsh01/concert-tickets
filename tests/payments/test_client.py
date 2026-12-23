@@ -93,3 +93,16 @@ def test_token_is_not_logged(caplog):
     caplog.set_level("INFO", "payments")
     run(lambda r: httpx.Response(200, json=[PAYMENT]), lambda c: c.list(ORDER))
     assert "GET /payments" in caplog.text and "secret-token" not in caplog.text
+
+
+@pytest.mark.parametrize("value,body,allowed", [
+    (None, [], False),
+    (str(uuid4()), [], False),
+    (str(ORDER), [PAYMENT], False),
+    (str(ORDER), [], True),
+])
+def test_retry_requires_order_specific_permission_and_no_payment(value, body, allowed):
+    headers = {"X-Ritm-Can-Retry-Order": value} if value else {}
+    _, retry = run(lambda r: httpx.Response(200, json=body, headers=headers),
+                   lambda client: client.lookup(ORDER))
+    assert retry is allowed

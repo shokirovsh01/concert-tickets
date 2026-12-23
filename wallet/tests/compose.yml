@@ -47,6 +47,7 @@ services:
     profiles: [tests]
     environment:
       TEAM_TOKEN:
+      TICKETS_DB: postgresql://postgres:${POSTGRES_PASSWORD}@tickets-db:5432/postgres
       WALLET_DB: postgresql://postgres:${POSTGRES_PASSWORD}@wallet-db:5432/postgres
 networks:
   default:

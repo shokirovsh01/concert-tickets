@@ -350,3 +350,25 @@ def test_page_and_static():
     assert page.status_code == 200 and "default-src 'self'" in page.headers["content-security-policy"]
     for path in re.findall(r'(?:href|src)="(/static/[^"]+)"', page.text):
         assert httpx.get(WALLET + path).status_code == 200, path
+
+
+def test_wallet_crash_before_create_commit():
+    """Ticket API sent a request, but the wallet died before persisting it."""
+    reset()
+    user, booking = User(200), book()
+
+    async def interrupted():
+        db = await asyncpg.connect(os.environ["TICKETS_DB"])
+        try:
+            await db.execute("""
+                INSERT INTO payments(booking_id,amount,state,tries,next_action_at)
+                VALUES ($1,100,'unknown',1,now()+interval '1 second')
+            """, UUID(booking["id"]))
+        finally:
+            await db.close()
+
+    asyncio.run(interrupted())
+    assert user.pay(booking).status_code == 202
+    wait(lambda: status(booking), "paid")
+    assert statuses(booking) == ["succeeded"]
+    assert user.balance == 100

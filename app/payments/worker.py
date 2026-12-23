@@ -109,8 +109,13 @@ class Worker:
             payment_id, job["booking_id"], job["amount"], "processing"), job["id"])
 
     async def reconcile(self, job):
-        """Пустой список не доказывает, что списания нет, поэтому попытка остаётся активной."""
-        for payment in await self.provider.list(job["booking_id"]):
+        """Пустой список сам по себе не разрешает повторное списание."""
+        payments, retry = await self.provider.lookup(job["booking_id"])
+        if retry and job["state"] == "unknown" and job["payment_id"] is None:
+            # Reuse the original attempt. begin_charge checks the hold again.
+            async with self.pool.acquire() as db, db.transaction():
+                await store.charge_not_created(db, job, "queued")
+        for payment in payments:
             await self.save(job["booking_id"], payment)
 
     async def refund(self, job):

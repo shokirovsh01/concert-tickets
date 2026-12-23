@@ -51,8 +51,8 @@ async def charge_not_created(db, job, state):
     """Провайдер точно не создал платёж: queued повторит запрос, failed закроет попытку."""
     if await lock_booking(db, job["booking_id"]):
         await db.execute("""
-            UPDATE payments SET state=$2 WHERE id=$1 AND state='unknown' AND payment_id IS NULL
-        """, job["id"], state)
+            UPDATE payments SET state=$2 WHERE id=$1 AND state='unknown' AND payment_id IS NULL AND tries=$3
+        """, job["id"], state, job["tries"])
 
 
 async def record(db, booking_id: UUID, payment: Payment, attempt=None, from_webhook=False):
