@@ -21,13 +21,21 @@ from pathlib import Path
 for url, path in [
     ("/", "index.html"),
     ("/static/booking.js", "static/booking.js"),
+    ("/static/base.css", "static/base.css"),
     ("/static/concert.css", "static/concert.css"),
+    ("/static/impulse.webp", "static/impulse.webp"),
+    ("/static/oswald-cyrillic-700-normal.woff2", "static/oswald-cyrillic-700-normal.woff2"),
     ("/static/stage.js", "static/stage.js"),
     ("/static/three.min.js", "static/three.min.js"),
     ("/wallet", "index.html"),
 ]:
     with urlopen("http://127.0.0.1:8000" + url, timeout=5) as response:
         assert response.status == 200 and response.read() == (Path("app") / path).read_bytes()
+for step in ("seat", "code", "paste", "topup", "pay", "paid"):
+    path = f"static/guide/{step}.png"
+    with urlopen("http://127.0.0.1:8000/" + path, timeout=5) as response:
+        assert response.headers.get_content_type() == "image/png"
+        assert response.read() == (Path("app") / path).read_bytes()
 print("Frontend and static assets passed")
 PY
 dc exec -T api python - < tests/load.py

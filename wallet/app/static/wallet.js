@@ -48,12 +48,6 @@ const texts = {
 const explain = (e) => texts[e.code] || 'Нет ответа от кошелька. Попробуйте ещё раз.';
 
 /* Карта */
-el('waves').innerHTML = Array.from({ length: 16 }, (_, n) => {
-  let d = 'M-10 390';
-  for (let x = -10; x <= 610; x += 10)
-    d += 'L' + x + ' ' + (222 + Math.sin(x * 0.017 + n * 0.09) * 26 + 32 * Math.cos(x * 0.009) + n * 11).toFixed(1);
-  return '<path d="' + d + 'L610 390Z" stroke="hsl(' + (290 - n * 2) + ' 80% ' + (62 - n * 2.4) + '%)"/>';
-}).join('');
 const card = el('card');
 function play(name) {
   card.classList.remove('enter', 'paid', 'refused', 'flipped');
@@ -68,8 +62,8 @@ el('scene').onpointermove = (event) => {
   const x = (event.clientX - box.left) / box.width,
     y = (event.clientY - box.top) / box.height;
   card.classList.add('tilting');
-  card.style.setProperty('--ry', (x - 0.5) * 22 + 'deg');
-  card.style.setProperty('--rx', (0.5 - y) * 18 + 'deg');
+  card.style.setProperty('--ry', (x - 0.5) * 9 + 'deg');
+  card.style.setProperty('--rx', (0.5 - y) * 9 + 'deg');
   card.style.setProperty('--sx', x * 100 + '%');
   card.style.setProperty('--sy', y * 100 + '%');
 };
@@ -124,17 +118,31 @@ function describe(order) {
       form: true,
     };
   if (order.status === 'unavailable')
-    return { label: 'Бронь', title: 'Нет связи с билетами', text: 'Проверяем бронь. Пока списать деньги нельзя.' };
+    return {
+      label: 'Бронь',
+      title: 'Нет связи с билетами',
+      text: 'Проверяем бронь. Пока списать деньги нельзя.',
+    };
   const seat = { label: 'Ночной импульс · Партер · ' + money(state.price), title: row(order.seat_id) };
   if (order.status === 'held') {
     if (waiting?.id === order.id)
-      return { ...seat, text: 'Списываем деньги и ждём ответа сайта билетов.', pay: 'Подтверждаем…', state: 'waiting' };
+      return {
+        ...seat,
+        text: 'Списываем деньги и ждём ответа сайта билетов.',
+        pay: 'Подтверждаем…',
+        state: 'waiting',
+      };
     if (!me) return { ...seat, text: 'Разрешите cookie для оплаты.', tickets: true };
-    const missing = state.price - me.balance;
-    if (missing > 0)
-      return { ...seat, text: 'Не хватает ' + money(missing) + '. Бронь сохранится до конца отсчёта.', pay: 'Пополнить', topup: true };
     if (order.payment?.status === 'succeeded')
       return { ...seat, text: 'Деньги списаны, сайт билетов подтверждает покупку.', tickets: true };
+    const missing = state.price - me.balance;
+    if (missing > 0)
+      return {
+        ...seat,
+        text: 'Не хватает ' + money(missing) + '. Бронь сохранится до конца отсчёта.',
+        pay: 'Пополнить',
+        topup: true,
+      };
     return {
       ...seat,
       text:
@@ -157,11 +165,19 @@ function describe(order) {
       tickets: true,
     };
   if (order.status === 'refunded')
-    return { ...seat, label: 'Деньги возвращены', text: 'Оплата пришла после конца брони, поэтому вся сумма вернулась на баланс.', tickets: true };
+    return {
+      ...seat,
+      label: 'Деньги возвращены',
+      text: 'Оплата пришла после конца брони, поэтому вся сумма вернулась на баланс.',
+      tickets: true,
+    };
   return {
     ...seat,
     label: 'Бронь закончилась',
-    text: order.payment?.status === 'succeeded' ? 'Оплата опоздала. Возвращаем всю сумму на баланс.' : 'Место освободилось. Выберите его ещё раз на сайте билетов.',
+    text:
+      order.payment?.status === 'succeeded'
+        ? 'Оплата опоздала. Возвращаем всю сумму на баланс.'
+        : 'Место освободилось. Выберите его ещё раз на сайте билетов.',
     tickets: true,
   };
 }
@@ -180,6 +196,9 @@ function render() {
   el('orderTitle').textContent = view.title;
   if (el('orderText').textContent !== view.text) el('orderText').textContent = view.text;
   el('orderForm').hidden = !view.form;
+  el('orderForm').querySelector('button').disabled = busy;
+  el('openTopup').disabled = busy;
+  el('forget').disabled = busy;
   el('pay').hidden = !view.pay;
   el('pay').textContent = view.pay || '';
   el('pay').disabled = busy || view.state === 'waiting' || (order?.status === 'held' && !remaining());
@@ -205,8 +224,17 @@ function renderHistory() {
         line.append(node);
       };
       add('b', names[item.kind]);
-      add('b', (item.amount > 0 ? '+' : '−') + number.format(Math.abs(item.amount)), item.amount > 0 ? 'plus' : '');
-      const when = new Date(item.created_at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      add(
+        'b',
+        (item.amount > 0 ? '+' : '−') + number.format(Math.abs(item.amount)),
+        item.amount > 0 ? 'plus' : '',
+      );
+      const when = new Date(item.created_at).toLocaleString('ru-RU', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
       add('small', (item.seat_id ? row(item.seat_id) + ', ' : '') + when);
       add('small', 'Баланс ' + number.format(item.balance_after));
       return line;
@@ -251,14 +279,24 @@ function settle() {
   const payment = order.payment?.payment_id !== waiting.before ? order.payment : null;
   if (order.status === 'paid') {
     waiting = null;
-    if (order.payment?.mine) showResult('ok', 'Билет оплачен', row(order.seat_id) + '. С баланса списано ' + money(state.price) + '.');
+    if (order.payment?.mine)
+      showResult(
+        'ok',
+        'Билет оплачен',
+        row(order.seat_id) + '. С баланса списано ' + money(state.price) + '.',
+      );
   } else if (order.status === 'refunded') {
     waiting = null;
     showResult('fail', 'Деньги вернулись', 'Оплата пришла после конца брони. Вся сумма снова на балансе.');
   } else if (payment?.status === 'failed') {
     waiting = null;
     const poor = payment.reason === 'insufficient_funds';
-    showResult('fail', 'Оплата не прошла', poor ? 'На балансе не хватило денег. Ничего не списано.' : 'Деньги не списаны. Попробуйте ещё раз.', poor);
+    showResult(
+      'fail',
+      'Оплата не прошла',
+      poor ? 'На балансе не хватило денег. Ничего не списано.' : 'Деньги не списаны. Попробуйте ещё раз.',
+      poor,
+    );
   } else if (order.status === 'expired' && payment?.status !== 'succeeded') {
     waiting = null;
     showResult('fail', 'Бронь закончилась', 'Деньги не списаны. Выберите место ещё раз.');
@@ -285,15 +323,24 @@ async function refresh() {
     if (enteringCode) next.order = null;
     state = next;
     el('offline').hidden = true;
+    el('walletStatus').textContent = 'Гостевой режим';
+    el('walletStatus').classList.add('online');
     if (before?.account?.login !== next.account?.login) {
       history = [];
       if (!before || next.account) play('enter');
     }
-    if (next.account && (!before?.account || before.account.login !== next.account.login || before.account.balance !== next.account.balance))
+    if (
+      next.account &&
+      (!before?.account ||
+        before.account.login !== next.account.login ||
+        before.account.balance !== next.account.balance)
+    )
       loadHistory();
     settle();
   } catch {
     el('offline').hidden = false;
+    el('walletStatus').textContent = 'Нет связи';
+    el('walletStatus').classList.remove('online');
   } finally {
     loading = false;
     render();
@@ -337,7 +384,9 @@ el('openTopup').onclick = openTopup;
 el('topupClose').onclick = () => el('topup').close();
 el('topupForm').onsubmit = (event) => {
   event.preventDefault();
-  topupId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  topupId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
   el('topupSubmit').disabled = true;
   act(async () => {
     try {
@@ -368,7 +417,11 @@ el('pay').onclick = () => {
   if (el('pay').dataset.topup) return openTopup();
   const order = state.order;
   act(async () => {
-    waiting = { id: order.id, since: Date.now(), before: order.payment?.status === 'processing' ? null : order.payment?.payment_id };
+    waiting = {
+      id: order.id,
+      since: Date.now(),
+      before: order.payment?.status === 'processing' ? null : order.payment?.payment_id,
+    };
     try {
       await api('POST', '/pay', { order_id: order.id });
     } catch (e) {
@@ -376,7 +429,12 @@ el('pay').onclick = () => {
       if (!(e instanceof Failure)) return;
       waiting = null;
       if (e.code === 'insufficient_funds')
-        return showResult('fail', 'Не хватает денег', 'Пополните баланс на ' + money(e.missing) + '. Ничего не списано.', true);
+        return showResult(
+          'fail',
+          'Не хватает денег',
+          'Пополните баланс на ' + money(e.missing) + '. Ничего не списано.',
+          true,
+        );
       throw e;
     }
   }, 'orderError');

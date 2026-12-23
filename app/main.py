@@ -111,6 +111,16 @@ def serialize(row):
             "expires_at": row["expires_at"].isoformat().replace("+00:00","Z")}
 
 
+def booking_response(row, response):
+    # HTTP Date is rounded to whole seconds. Use the database's clock for the timer.
+    data = serialize(row)
+    now = data.pop("server_time")
+    if response is not None:
+        response.headers["X-Server-Time"] = now.isoformat()
+        response.headers["Cache-Control"] = "no-store"
+    return data
+
+
 @app.get("/seats")
 async def seats(response: Response):
     response.headers["X-Rental-Seconds"] = str(RENTAL_SECONDS)
@@ -129,7 +139,7 @@ async def seats(response: Response):
 
 
 @app.post("/bookings", status_code=201)
-async def reserve(body: Seat):
+async def reserve(body: Seat, response: Response = None):
     async with app.state.pool.acquire() as db, db.transaction():
         await db.execute("SELECT pg_advisory_xact_lock_shared(74001)")
         if body.guest_id:
@@ -151,11 +161,11 @@ async def reserve(body: Seat):
             SELECT $1::int,'held',clock_timestamp()+seconds*interval '1 second',$2::uuid FROM settings
             ON CONFLICT (seat_id) WHERE released_at IS NULL AND status IN ('held','paid')
             DO NOTHING
-            RETURNING id,seat_id,status,expires_at
+            RETURNING id,seat_id,status,expires_at,clock_timestamp() AS server_time
         """, body.seat_id, body.guest_id)
         if row is None:
             raise HTTPException(409)
-        return serialize(row)
+        return booking_response(row, response)
 
 
 @app.get("/my-bookings")
@@ -171,16 +181,16 @@ async def my_bookings(response: Response, x_guest_id: UUID = Header()):
 
 
 @app.get("/bookings/{id}")
-async def booking(id: UUID):
+async def booking(id: UUID, response: Response = None):
     row = await app.state.pool.fetchrow("""
-        SELECT id,seat_id,expires_at,
+        SELECT id,seat_id,expires_at,statement_timestamp() AS server_time,
             CASE WHEN status='held' AND expires_at<=statement_timestamp()
                  THEN 'expired' ELSE status END AS status
         FROM bookings WHERE id=$1
     """, id)
     if not row:
         raise HTTPException(404)
-    return serialize(row)
+    return booking_response(row, response)
 
 
 @app.get("/bookings/{id}/ticket")

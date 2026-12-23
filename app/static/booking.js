@@ -21,9 +21,10 @@ let canPay = false,
   notice = '',
   offset = 0,
   rentalSeconds = 0;
-let scene = null,
+let stageRequested = false,
+  scene = null,
   loading = !wallet,
-  map = false,
+  map = matchMedia('(max-width: 700px)').matches,
   preview = false,
   animate = !motion.matches,
   lastDeadline = null,
@@ -70,24 +71,35 @@ function waitForPayment(since) {
 }
 const waiting = () => payingSince > 0 && Date.now() - payingSince < PAY_WAIT;
 
-const titles = { home: 'Ночной импульс', hall: 'Зал', ticket: 'Мои билеты', wallet: 'Кошелёк' };
+const titles = {
+  home: 'Ночной импульс',
+  hall: 'Зал',
+  ticket: 'Мои билеты',
+  wallet: 'Кошелёк',
+  guide: 'Как это работает',
+};
+const inHall = () => tab === 'home' || tab === 'hall';
 function openTab() {
   const name = location.hash.replace(/^#\//, '');
-  const next = wallet && !name ? 'wallet' : name in titles ? name : 'home';
+  const next = wallet && !name ? 'wallet' : Object.hasOwn(titles, name) ? name : 'home';
   if (wallet && next !== 'wallet') {
     location.replace('/' + location.hash);
     return;
   }
   const changed = next !== tab;
   tab = next;
+  if (inHall() && loading && !stageRequested) {
+    stageRequested = true;
+    loadStage();
+  }
   document.body.dataset.tab = tab;
   document.title = 'Ритм · ' + titles[tab];
   el('home').hidden = tab !== 'home';
-  el('concert').hidden = tab !== 'hall';
+  el('concert').hidden = !inHall();
+  el('guide').hidden = tab !== 'guide';
   el('walletPanel').hidden = tab !== 'wallet';
   el('ticketTitle').hidden = tab !== 'ticket';
-  el('ticket').hidden = tab === 'home' || tab === 'wallet';
-  for (const link of document.querySelectorAll('.tabbar a')) {
+  for (const link of document.querySelectorAll('a[data-tab]')) {
     if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
@@ -97,18 +109,6 @@ function openTab() {
 function go(name) {
   location.hash = '#/' + name;
 }
-// Волны с экрана сцены: тот же рисунок, что покупатель увидит в 3D-зале.
-el('waves').innerHTML = Array.from({ length: 22 }, (_, n) => {
-  let d = 'M-10 530';
-  for (let x = -10; x <= 610; x += 10)
-    d +=
-      'L' +
-      x +
-      ' ' +
-      (290 + Math.sin(x * 0.017 + n * 0.09) * 34 + 42 * Math.cos(x * 0.009) + n * 11).toFixed(1);
-  const color = 'hsl(' + (290 - n * 2) + ' 90% ' + (72 - n * 1.5) + '%)';
-  return '<path d="' + d + 'L610 530Z" stroke="' + color + '"/>';
-}).join('');
 let walletUrl = '';
 function openWallet() {
   location.assign(walletUrl + '/#new');
@@ -141,27 +141,31 @@ function initGuest() {
   localStorage.setItem(key, id);
   return id;
 }
-const guest = (navigator.locks
-  ? navigator.locks.request('ritm.guest', initGuest)
-  : Promise.resolve().then(initGuest)
+const guest = (
+  navigator.locks ? navigator.locks.request('ritm.guest', initGuest) : Promise.resolve().then(initGuest)
 ).catch(() => null);
 
 const passes = new Map();
 function savePass(id, access, imported = false) {
-  const item = {seat: access.seat_id, end: access.valid_until ? Date.parse(access.valid_until) : null};
+  const item = { seat: access.seat_id, end: access.valid_until ? Date.parse(access.valid_until) : null };
   if (passes.get(id)?.seat === item.seat && passes.get(id).end === item.end) return;
   passes.set(id, item);
   if (!imported) return;
-  try { localStorage.setItem('ritm.pass.' + id, JSON.stringify(item)); } catch {}
+  try {
+    localStorage.setItem('ritm.pass.' + id, JSON.stringify(item));
+  } catch {}
 }
 try {
   for (const key of Object.keys(localStorage)) {
     if (!/^ritm[.]pass[.][a-f0-9-]{36}$/.test(key)) continue;
     const item = JSON.parse(localStorage.getItem(key));
-    if (Number.isInteger(item?.seat) && (item.end === null || Number.isFinite(item.end))) passes.set(key.slice(10), item);
+    if (Number.isInteger(item?.seat) && (item.end === null || Number.isFinite(item.end)))
+      passes.set(key.slice(10), item);
   }
 } catch {}
-let passSignature;
+// Inspect a paid ticket without replacing the live hold shared by other tabs.
+let passSignature,
+  inspectedPass = null;
 function showPasses() {
   const box = el('passes');
   box.hidden = tab !== 'ticket' || !passes.size;
@@ -170,20 +174,29 @@ function showPasses() {
   for (const [id, item] of passes) {
     if (item.end !== null && item.end <= now) {
       passes.delete(id);
-      try { localStorage.removeItem('ritm.pass.' + id); } catch {}
+      try {
+        localStorage.removeItem('ritm.pass.' + id);
+      } catch {}
     }
   }
-  const signature = [...passes.keys()].join() + ':' + saved + busy + held() + pick;
+  const shown = inspectedPass || saved;
+  const signature = [...passes.keys()].join() + ':' + shown + busy + held();
   if (signature !== passSignature) {
     passSignature = signature;
     box.replaceChildren();
     for (const [id] of passes) {
       const button = document.createElement('button');
-      button.disabled = busy || held() || id === saved || !!pick;
-      button.classList.toggle('current', id === saved);
+      button.disabled = busy || id === shown;
+      button.classList.toggle('current', id === shown);
+      button.setAttribute('aria-pressed', String(id === shown));
       button.onclick = () => {
-        if (held() || busy) return;
-        remember({id, status:'paid', seat_id: passes.get(id).seat});
+        if (busy) return;
+        if (held()) {
+          inspectedPass = id;
+          render();
+          return;
+        }
+        remember({ id, status: 'paid', seat_id: passes.get(id).seat });
         render();
         refresh();
       };
@@ -193,28 +206,36 @@ function showPasses() {
   let i = 0;
   for (const item of passes.values()) {
     const seconds = Math.ceil((item.end - now) / 1000);
-    const label = 'Место ' + item.seat + (item.end === null ? ' · Оплачено' : ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0'));
+    const label =
+      'Место ' +
+      item.seat +
+      (item.end === null
+        ? ' · Оплачено'
+        : ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
     const button = box.children[i++];
     if (button.textContent !== label) button.textContent = label;
   }
 }
 
 async function api(url, post = false, body) {
+  const sentAt = Date.now();
   const reply = await fetch(url, {
     method: post ? 'POST' : 'GET',
     cache: 'no-store',
-    headers: url === '/my-bookings' ? { 'X-Guest-Id': await guest } : body ? { 'Content-Type': 'application/json' } : {},
+    headers:
+      url === '/my-bookings'
+        ? { 'X-Guest-Id': await guest }
+        : body
+          ? { 'Content-Type': 'application/json' }
+          : {},
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(12000),
   });
   if (!reply.ok) throw Object.assign(new Error(), { code: reply.status });
   const data = await reply.json();
   if (url === '/seats') rentalSeconds = Number(reply.headers.get('X-Rental-Seconds')) || 0;
-  if (data.server_time) offset = Date.parse(data.server_time) - Date.now();
-  else if (url.startsWith('/bookings/')) {
-    const date = Date.parse(reply.headers.get('Date'));
-    if (Number.isFinite(date)) offset = date + 500 - Date.now();
-  }
+  const serverTime = Date.parse(data.server_time || reply.headers.get('X-Server-Time'));
+  if (Number.isFinite(serverTime)) offset = serverTime - (sentAt + Date.now()) / 2;
   return data;
 }
 
@@ -268,7 +289,15 @@ function showHall() {
   el('motionIcon').setAttribute('d', animate ? 'M8 5v14M16 5v14' : 'M6 4v16l13-8z');
   if (useMap || preview) hover(null);
   const ids = new Set(seats.filter((s) => s.status === 'free').map((s) => s.id));
-  if (scene) scene.set({ ids, chosen, fromSeat: preview, hidden: useMap || tab !== 'hall', animate, selectable: canChoose() });
+  if (scene)
+    scene.set({
+      ids,
+      chosen,
+      fromSeat: preview,
+      hidden: useMap || !inHall(),
+      animate,
+      selectable: canChoose(),
+    });
   const hall = el('hall');
   if (hall.children.length !== seats.length)
     hall.replaceChildren(
@@ -292,7 +321,7 @@ function showHall() {
     );
   });
   el('available').textContent = online ? 'Свободно ' + ids.size + ' из ' + seats.length : '';
-  el('freeCount').textContent = online ? ids.size + ' из ' + seats.length : '…';
+  el('freeCount').textContent = online ? 'Свободно ' + ids.size + ' из ' + seats.length : 'Нет связи';
 }
 function unavailable() {
   scene = null;
@@ -301,8 +330,8 @@ function unavailable() {
   preview = false;
   showHall();
 }
-if (!wallet) {
-  import('./stage.js?v=4')
+function loadStage() {
+  import('./stage.js?v=6')
     .then(({ createStage }) => {
       scene = createStage(el('room'), selectSeat, hover, unavailable);
       loading = false;
@@ -356,14 +385,17 @@ function tick() {
   if (!until) return;
   const ms = remaining(),
     seconds = Math.ceil(ms / 1000);
-  el('clockLabel').textContent = held() ? 'До конца брони' : 'До конца аренды';
+  el('clockLabel').textContent = inspectedPass
+    ? 'Бронь · Место ' + booking.seat_id
+    : held()
+      ? 'До конца брони'
+      : 'До конца аренды';
   el('clock').textContent =
     String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
   el('countdown').classList.toggle('urgent', seconds < 60);
   const progress = el('rentalProgress');
   progress.hidden = !paid();
-  if (paid())
-    progress.value = Math.min(1, ms / Math.max(1, Date.parse(until) - Date.parse(ticket.paid_at)));
+  if (paid()) progress.value = Math.min(1, ms / Math.max(1, Date.parse(until) - Date.parse(ticket.paid_at)));
   if (!ms) {
     el('action').disabled = true;
     if (lastDeadline !== until) {
@@ -381,6 +413,7 @@ function priceTerms() {
 function actionLabel() {
   if (busy) return 'Отправляем…';
   if (held()) {
+    if (inHall()) return 'Открыть бронь';
     if (!canPay) return 'Оплата недоступна';
     if (waiting()) return 'Ждём подтверждения…';
     if (walletUrl) return 'Перейти в кошелёк';
@@ -396,15 +429,13 @@ function actionLabel() {
 function message() {
   if (notice) return notice;
   if (!online) return 'Нет связи с залом. Повторяем подключение.';
-  if (ended())
-    return 'Срок действия билета истёк. Место снова можно забронировать, если оно свободно.';
+  if (ended()) return 'Срок действия билета истёк. Место снова можно забронировать, если оно свободно.';
   if (paid())
-    return ticket?.valid_until
-      ? 'После окончания аренды место освободится.'
-      : 'Покупка подтверждена.';
+    return ticket?.valid_until ? 'После окончания аренды место освободится.' : 'Покупка подтверждена.';
   if (held()) {
     if (!canPay) return 'Оплата пока недоступна. После окончания брони место освободится.';
-    if (walletUrl) return 'Скопируйте код, вставьте его в кошельке и оплатите до конца отсчёта.';
+    if (inHall()) return 'Код для оплаты находится в «Моих билетах».';
+    if (walletUrl) return 'Вставьте код в кошельке и оплатите до конца отсчёта.';
     if (waiting()) return 'Платёж отправлен. Страница обновится сама.';
     return payingSince
       ? 'Подтверждения пока нет. Новый платёж создаётся, только если прошлый отклонён.'
@@ -417,21 +448,30 @@ function message() {
   return 'Нажмите на свободное кресло или воспользуйтесь подбором места.';
 }
 function render() {
-  const id = booking?.seat_id || pick;
+  if (tab !== 'ticket' || !held() || !passes.has(inspectedPass)) inspectedPass = null;
+  const current = inspectedPass
+    ? { id: inspectedPass, status: 'paid', seat_id: passes.get(inspectedPass).seat }
+    : booking;
+  const id = current?.seat_id || pick;
+  el('ticket').hidden = !inHall() && !(tab === 'ticket' && booking);
+  el('emptyTickets').hidden = tab !== 'ticket' || !!booking || !!passes.size;
   el('live').textContent = online ? 'Зал онлайн' : 'Нет связи';
   el('live').classList.toggle('online', online);
   el('walletLink').setAttribute('aria-disabled', String(busy));
-  el('ticket').dataset.state = ended() ? 'ended' : booking?.status || 'draft';
+  el('ticket').dataset.state = ended() ? 'ended' : current?.status || (pick ? 'chosen' : 'draft');
   el('badge').hidden = !held();
   el('ticketTab').setAttribute('aria-label', held() ? 'Мои билеты, ждёт оплаты' : 'Мои билеты');
   el('restore').hidden = tab !== 'ticket' || held();
-  el('receipt').hidden = !booking || tab !== 'ticket';
-  if (el('bookingId').textContent !== (booking?.id || '')) {
-    el('bookingId').textContent = booking?.id || '';
+  el('receipt').hidden = !(held() || paid()) || tab !== 'ticket';
+  if (el('bookingId').textContent !== (current?.id || '')) {
+    el('bookingId').textContent = current?.id || '';
     el('copyCode').textContent = 'Скопировать код';
   }
-  el('choose').textContent = active() ? 'Открыть билет' : 'Выбрать место';
-  el('choose').href = active() ? '/#/ticket' : '/#/hall';
+  el('chooseText').textContent = held() ? 'Открыть бронь' : 'Выбрать место';
+  el('choose').href = held() ? '/#/ticket' : '/#/hall';
+  el('guideAction').textContent = el('chooseText').textContent;
+  el('guideAction').href = el('choose').href;
+  el('terms').hidden = !rentalSeconds;
   el('terms').textContent = priceTerms();
   el('heading').textContent = ended()
     ? 'Аренда завершена'
@@ -440,7 +480,7 @@ function render() {
         held: 'Ваша бронь',
         expired: 'Бронь истекла',
         refunded: 'Деньги возвращены',
-      }[booking?.status] || (id ? ((id - 1) % 10 < 5 ? 'Левая секция' : 'Правая секция') : 'Партер');
+      }[current?.status] || (id ? ((id - 1) % 10 < 5 ? 'Левая секция' : 'Правая секция') : 'Партер');
   const number = id ? 'Ряд ' + row(id) + ' · Место ' + id : 'Выберите место';
   if (el('number').textContent !== number) {
     el('number').textContent = number;
@@ -453,22 +493,20 @@ function render() {
         { duration: 240 },
       );
   }
-  el('priceLabel').textContent = paid()
-    ? 'Оплачено'
-    : booking?.status === 'refunded'
-      ? 'Возвращено'
-      : '1 билет';
+  el('priceLabel').textContent =
+    current?.status === 'paid' ? 'Оплачено' : booking?.status === 'refunded' ? 'Возвращено' : '1 билет';
   const action = el('action');
   action.hidden = wallet;
   el('ticket').classList.toggle('no-action', action.hidden);
-  action.textContent = actionLabel();
+  action.textContent = inspectedPass ? 'Вернуться к брони' : actionLabel();
   action.disabled =
     busy ||
-    (online &&
+    (!inspectedPass &&
+      online &&
       ((!id && !seats.some((s) => s.status === 'free')) ||
-        (held() && (!canPay || !remaining() || waiting())) ||
+        (held() && (!remaining() || (!inHall() && (!canPay || waiting())))) ||
         (paid() && !ticket)));
-  el('note').textContent = message();
+  el('note').textContent = inspectedPass ? 'Отсчёт для новой брони продолжается.' : message();
   el('retry').hidden = online && !notice;
   if (wallet) {
     el('walletInfo').textContent = active()
@@ -496,7 +534,9 @@ async function refresh() {
     for (const [key, item] of passes) {
       if (!sold.has(item.seat)) {
         passes.delete(key);
-        try { localStorage.removeItem('ritm.pass.' + key); } catch {}
+        try {
+          localStorage.removeItem('ritm.pass.' + key);
+        } catch {}
       }
     }
     for (const item of mine) {
@@ -530,7 +570,8 @@ async function refresh() {
       } else {
         booking = current;
         ticket = access;
-        if (access?.status === 'active') savePass(current.id, access, !mine.some((item) => item.id === current.id));
+        if (access?.status === 'active')
+          savePass(current.id, access, !mine.some((item) => item.id === current.id));
       }
     }
     if (pick && !seats.some((s) => s.id === pick && s.status === 'free')) {
@@ -554,7 +595,7 @@ el('restoreForm').onsubmit = async (event) => {
   const status = el('restoreStatus');
   const id = el('restoreId').value.trim();
   if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
-    status.textContent = 'Проверьте номер брони.';
+    status.textContent = 'Проверьте код брони.';
     return;
   }
   busy = true;
@@ -574,7 +615,8 @@ el('restoreForm').onsubmit = async (event) => {
     notice = status.textContent = el('restoreId').value = '';
     el('restore').open = false;
   } catch (e) {
-    status.textContent = e.code === 404 ? 'Оплаченный билет не найден.' : 'Не удалось проверить билет. Повторите позже.';
+    status.textContent =
+      e.code === 404 ? 'Оплаченный билет не найден.' : 'Не удалось проверить билет. Повторите позже.';
   } finally {
     busy = false;
     render();
@@ -587,6 +629,11 @@ el('retry').onclick = () => {
 };
 el('action').onclick = async () => {
   if (busy || wallet) return;
+  if (inspectedPass) {
+    inspectedPass = null;
+    render();
+    return;
+  }
   if (!online) {
     refresh();
     return;
@@ -604,6 +651,10 @@ el('action').onclick = async () => {
   if (!booking && !pick) {
     go('hall');
     suggest();
+    return;
+  }
+  if (held() && inHall()) {
+    go('ticket');
     return;
   }
   if (held() && walletUrl && canPay) {

@@ -2,87 +2,165 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
+    <meta name="theme-color" content="#111111" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0c0a1c" />
     <meta name="description" content="Кошелёк для оплаты билетов на концерт." />
     <title>Ритм · Кошелёк</title>
-    <link rel="icon" href="/static/ritm.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/static/wallet.css?v=2" />
-    <script src="/static/wallet.js?v=3" type="module"></script>
+    <link rel="icon" href="/static/ritm.svg?v=3" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/base.css?v=2" />
+    <link rel="stylesheet" href="/static/wallet.css?v=4" />
+    <script src="/static/wallet.js?v=4" type="module"></script>
   </head>
   <body>
-    <div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
     <header>
-      <span class="brand"
-        ><svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M3 14v5m6-11v16m7-21v26m7-20v14m6-10v6" /></svg
-        >Кошелёк</span
+      <a class="brand" href="#" data-tickets="" referrerpolicy="no-referrer" aria-label="Ритм, на афишу"
+        ><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M5 25 11 11M14 30 24 6M27 25 33 11" /></svg
+        >Ритм</a
       >
-      <a class="pill" data-tickets="auto" href="#" referrerpolicy="no-referrer">Мои билеты</a>
+      <nav class="tabbar" aria-label="Разделы">
+        <a data-tickets="" href="#" aria-label="Афиша" title="Афиша" referrerpolicy="no-referrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5.2v-5.6a2.8 2.8 0 0 0-5.6 0V21H4a1 1 0 0 1-1-1z" />
+          </svg>
+          <span>Афиша</span></a
+        >
+        <a data-tickets="hall" href="#" aria-label="Зал" title="Зал" referrerpolicy="no-referrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 11V6.5A3.5 3.5 0 0 1 9.5 3h5A3.5 3.5 0 0 1 18 6.500V11" />
+            <path
+              d="M5 10a2.2 2.2 0 0 1 2.2 2.200V14h9.600v-1.800A2.2 2.2 0 1 1 20 14.200V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.800A2.2 2.2 0 0 1 5 10ZM7 19v2M17 19v2"
+            />
+          </svg>
+          <span>Зал</span></a
+        >
+        <a
+          data-tickets="ticket"
+          href="#"
+          aria-label="Мои билеты"
+          title="Мои билеты"
+          referrerpolicy="no-referrer"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M4 5h16a1 1 0 0 1 1 1v3.300a2.8 2.8 0 0 0 0 5.400V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3.300a2.8 2.8 0 0 0 0-5.400V6a1 1 0 0 1 1-1Z"
+            />
+            <path d="M14.5 8.500v1m0 2v1m0 2v1" />
+          </svg>
+          <span>Мои билеты</span></a
+        >
+        <a href="/" aria-label="Кошелёк" title="Кошелёк" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M18 7V5a2 2 0 0 0-2-2H5.500a2.5 2.5 0 0 0 0 4H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"
+            />
+            <path class="cut" d="M16.5 14h.100" />
+          </svg>
+          <span>Кошелёк</span></a
+        >
+      </nav>
+      <a class="guideLink" data-tickets="guide" href="#" referrerpolicy="no-referrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.4 9a2.6 2.6 0 1 1 4.3 2c-1 .8-1.7 1.1-1.7 2.4m0 3h.01" />
+        </svg>
+        Как это работает
+      </a>
+      <div class="live" id="walletStatus" role="status">Подключение…</div>
     </header>
     <main>
+      <h1>Кошелёк</h1>
       <p id="offline" role="status" hidden>Нет связи с кошельком. Повторяем подключение.</p>
       <div class="left">
         <div class="scene" id="scene">
           <button class="card" id="card" aria-label="Перевернуть карту">
             <span class="face front">
               <svg class="art" viewBox="0 0 600 378" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <defs>
-                  <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#fff7ba" />
-                    <stop offset="0.5" stop-color="#ffac59" />
-                    <stop offset="1" stop-color="#ff2475" />
-                  </linearGradient>
-                </defs>
-                <circle cx="462" cy="128" r="92" fill="url(#sun)" />
-                <g id="waves"></g>
+                <path d="M336 260 435 30M405 359 575 -36M548 263 655 10" />
               </svg>
-              <span class="cardTop"><b>Ритм</b></span>
+              <span class="cardTop"
+                ><b
+                  ><svg viewBox="0 0 40 36" aria-hidden="true">
+                    <path d="M5 25 11 11M14 30 24 6M27 25 33 11" /></svg
+                  >Ритм</b
+                >
+                <svg viewBox="0 0 30 30" aria-hidden="true">
+                  <path d="M6 11q3 4 0 8m5-12q6 8 0 16m5-19q8 11 0 22m5-25q10 14 0 28" />
+                </svg>
+              </span>
               <span class="cardMid">
                 <small>Баланс</small>
                 <strong><span id="balance">0</span> сомони</strong>
               </span>
-              <span class="cardEnd"><span id="holder">Ваша карта</span><span id="digits">•••• ••••</span></span>
+              <span class="cardEnd"
+                ><span id="holder">Ваша карта</span><span id="digits">•••• ••••</span></span
+              >
               <i class="shine" aria-hidden="true"></i>
             </span>
             <span class="face back" aria-hidden="true">
               <i class="stripe"></i>
               <span class="backText">
                 <b>Учебный кошелёк</b>
-                <span>Тестовый баланс привязан к этому браузеру на 14 дней. Очистка cookie закроет доступ.</span>
+                <span
+                  >Тестовый баланс привязан к этому браузеру на 14 дней. Очистка cookie закроет доступ.</span
+                >
               </span>
             </span>
           </button>
         </div>
         <div class="actions" id="actions" hidden>
-          <button class="primary" id="openTopup">Пополнить</button>
-
+          <button class="secondary" id="openTopup">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Пополнить баланс
+          </button>
         </div>
       </div>
 
       <div class="right">
-        <section class="glass" id="order" aria-live="polite" hidden>
+        <section class="panel" id="order" aria-live="polite" hidden>
           <div class="orderHead">
-            <div><small id="orderLabel"></small><h2 id="orderTitle"></h2></div>
-            <div id="timer" hidden><small id="timerLabel"></small><strong role="timer" id="clock"></strong></div>
+            <div>
+              <small id="orderLabel"></small>
+              <h2 id="orderTitle"></h2>
+            </div>
+            <div id="timer" hidden>
+              <small id="timerLabel"></small><strong role="timer" id="clock"></strong>
+            </div>
           </div>
           <p id="orderText"></p>
           <form id="orderForm" hidden>
-            <label>Код брони<input id="orderInput" autocomplete="off" spellcheck="false" placeholder="Вставьте код" required /></label>
-            <button class="ghost">Показать билет</button>
+            <label
+              >Код брони<input
+                id="orderInput"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Вставьте код"
+                required
+            /></label>
+            <button class="primary">
+              Показать билет<svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 12h16m-7-7 7 7-7 7" />
+              </svg>
+            </button>
           </form>
           <p class="error" id="orderError" role="alert"></p>
           <div class="orderActions">
             <button class="primary" id="pay" hidden></button>
-            <a class="primary" id="orderTickets" data-tickets="auto" href="#" referrerpolicy="no-referrer" hidden>Мои билеты</a>
+            <a
+              class="primary"
+              id="orderTickets"
+              data-tickets="auto"
+              href="#"
+              referrerpolicy="no-referrer"
+              hidden
+              >Мои билеты</a
+            >
             <button class="link" id="forget" hidden>Другая бронь</button>
           </div>
         </section>
 
-        <section class="glass" id="history" hidden>
+        <section class="panel" id="history" hidden>
           <h2>История операций</h2>
           <ul id="rows"></ul>
-          <p id="empty" hidden>Пополните баланс, и первая операция появится здесь.</p>
+          <p id="empty" hidden>Здесь появятся пополнения, покупки и возвраты.</p>
           <button class="link" id="more" hidden>Показать ещё</button>
         </section>
       </div>
@@ -92,11 +170,21 @@
     <dialog id="topup" aria-labelledby="topupTitle">
       <form id="topupForm">
         <h2 id="topupTitle">Пополнение</h2>
-        <div class="presets" role="group" aria-label="Готовые суммы">
+        <div class="presets" role="group" aria-label="Готовые суммы, сомони">
           <button type="button" data-sum="100">100</button><button type="button" data-sum="200">200</button
           ><button type="button" data-sum="500">500</button>
         </div>
-        <label>Сумма, сомони<input id="sum" type="number" inputmode="numeric" min="1" max="10000" step="1" required value="100" /></label>
+        <label
+          >Сумма, сомони<input
+            id="sum"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="10000"
+            step="1"
+            required
+            value="100"
+        /></label>
         <p class="hint">Тестовое пополнение, карта не нужна.</p>
         <p class="error" id="topupError" role="alert"></p>
         <button class="primary" id="topupSubmit">Пополнить</button>
@@ -106,39 +194,18 @@
 
     <dialog id="result" aria-labelledby="resultTitle">
       <div class="medal" aria-hidden="true">
-        <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" /><path id="resultMark" pathLength="1" /></svg>
+        <svg viewBox="0 0 52 52">
+          <circle cx="26" cy="26" r="23" />
+          <path id="resultMark" pathLength="1" />
+        </svg>
       </div>
       <h2 id="resultTitle"></h2>
       <p id="resultText"></p>
-      <a class="primary" id="resultTickets" data-tickets="ticket" href="#" referrerpolicy="no-referrer">Мои билеты</a>
+      <a class="primary" id="resultTickets" data-tickets="ticket" href="#" referrerpolicy="no-referrer"
+        >Мои билеты</a
+      >
       <button class="primary" id="resultTopup">Пополнить</button>
       <button class="link" id="resultClose">Остаться в кошельке</button>
     </dialog>
-
-    <nav class="tabbar" aria-label="Разделы">
-      <a data-tickets="" href="#" aria-label="Афиша" title="Афиша" referrerpolicy="no-referrer">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5.2v-5.6a2.8 2.8 0 0 0-5.6 0V21H4a1 1 0 0 1-1-1z" />
-        </svg>
-      </a>
-      <a data-tickets="hall" href="#" aria-label="Зал" title="Зал" referrerpolicy="no-referrer">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 11V6.5A3.5 3.5 0 0 1 9.5 3h5A3.5 3.5 0 0 1 18 6.500V11" />
-          <path d="M5 10a2.2 2.2 0 0 1 2.2 2.200V14h9.600v-1.800A2.2 2.2 0 1 1 20 14.200V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.800A2.2 2.2 0 0 1 5 10ZM7 19v2M17 19v2" />
-        </svg>
-      </a>
-      <a data-tickets="ticket" href="#" aria-label="Билет" title="Билет" referrerpolicy="no-referrer">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 5h16a1 1 0 0 1 1 1v3.300a2.8 2.8 0 0 0 0 5.400V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3.300a2.8 2.8 0 0 0 0-5.400V6a1 1 0 0 1 1-1Z" />
-          <path d="M14.5 8.500v1m0 2v1m0 2v1" />
-        </svg>
-      </a>
-      <a href="/" aria-label="Кошелёк" title="Кошелёк" aria-current="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M18 7V5a2 2 0 0 0-2-2H5.500a2.5 2.5 0 0 0 0 4H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5" />
-          <path class="cut" d="M16.5 14h.100" />
-        </svg>
-      </a>
-    </nav>
   </body>
 </html>

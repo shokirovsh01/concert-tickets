@@ -1,13 +1,14 @@
 """Run with PYTHONPATH=. against local PostgreSQL. Only uses a temporary schema."""
 import asyncio
 import os
+from datetime import datetime
 from uuid import UUID, uuid4
 
 import asyncpg
 from fastapi import HTTPException, Response
 
 from app.bookings import mark_paid
-from app.main import Seat, app, my_bookings, reserve, seats, ticket
+from app.main import Seat, app, booking, my_bookings, reserve, seats, ticket
 
 
 async def check():
@@ -25,7 +26,14 @@ async def check():
 
             async def attempt(owner, seat):
                 try:
-                    row = await reserve(Seat(guest_id=owner, seat_id=seat))
+                    response = Response()
+                    row = await reserve(Seat(guest_id=owner, seat_id=seat), response)
+                    assert "server_time" not in row
+                    deadline = datetime.fromisoformat(row["expires_at"])
+                    created = datetime.fromisoformat(response.headers["X-Server-Time"])
+                    assert 295 < (deadline - created).total_seconds() <= 300
+                    assert await booking(UUID(row["id"]), response) == row
+                    assert datetime.fromisoformat(response.headers["X-Server-Time"]) >= created
                     return UUID(row["id"])
                 except HTTPException as error:
                     assert error.status_code == 409

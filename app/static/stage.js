@@ -6,8 +6,8 @@ export function createStage(canvas, choose, onHover, onFailure) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.08, 110);
-  scene.background = new T.Color(0x060615);
-  scene.fog = new T.FogExp2(0x0e0927, 0.017);
+  scene.background = new T.Color(0x070908);
+  scene.fog = new T.FogExp2(0x0a1611, 0.017);
   const V = (...args) => new T.Vector3(...args);
   const matte = (color) => new T.MeshStandardMaterial({ color, roughness: 0.58 });
   const neon = (color) => new T.MeshBasicMaterial({ color });
@@ -28,20 +28,20 @@ export function createStage(canvas, choose, onHover, onFailure) {
     l.position.set(x, y, z);
     scene.add(l);
   }
-  scene.add(new T.HemisphereLight(0xebe7ff, 0x5036ac, 1.45));
-  light(0xff468b, 70, 0, 5, -4);
-  light(0x997aff, 80, 0, 9, 4);
-  for (const side of [-1, 1]) light(0x416cff, 45, side * 7, 4, 3);
-  const ink = matte(0x100e24),
-    trim = matte(0x2a2445),
-    dark = matte(0x171427);
-  const edge = neon(0xffb0b5),
-    lilac = neon(0x8b7eff),
-    blue = neon(0x4239a0);
+  scene.add(new T.HemisphereLight(0xfafff9, 0x387655, 1.45));
+  light(0x2aff7b, 70, 0, 5, -4);
+  light(0xd2ffe3, 80, 0, 9, 4);
+  for (const side of [-1, 1]) light(0x6af198, 45, side * 7, 4, 3);
+  const ink = matte(0x111715),
+    trim = matte(0x242c29),
+    dark = matte(0x181a19);
+  const edge = neon(0xe4fff3),
+    green = neon(0x38dc7b),
+    emerald = neon(0x14834c);
   const beams = [];
   // Two pools of light follow the outer beams above the stepped seating.
   const bounce = [-1, 1].map(() => {
-    const lamp = new T.PointLight(0xad80ff, 4, 4.5, 1.6);
+    const lamp = new T.PointLight(0x79f9a1, 4, 4.5, 1.6);
     scene.add(lamp);
     return lamp;
   });
@@ -49,58 +49,30 @@ export function createStage(canvas, choose, onHover, onFailure) {
   screen.width = 1600;
   screen.height = 640;
   const ctx = screen.getContext('2d');
-  const sky = ctx.createRadialGradient(800, 375, 15, 800, 320, 795);
-  ['#ffba81', '#ff4665', '#981679', '#381487', '#0a0835'].forEach((c, i) =>
-    sky.addColorStop(i / 4, c),
-  );
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, 1600, 640);
-  for (let i = 0; i < 1100; i++) {
-    ctx.fillStyle = 'rgba(250,211,255,' + Math.random() * 0.8 + ')';
-    ctx.fillRect(Math.random() * 1600, Math.random() * 550, 2, 2);
-  }
-  for (let i = 0; i < 15; i++) {
-    ctx.strokeStyle = 'rgba(255,181,219,.34)';
-    ctx.beginPath();
-    ctx.arc(800, 337, 238 + i * 19, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  const sun = ctx.createLinearGradient(0, 90, 0, 450);
-  sun.addColorStop(0, '#fff7ba');
-  sun.addColorStop(0.45, '#ffac59');
-  sun.addColorStop(1, '#ff2475');
-  ctx.fillStyle = sun;
-  ctx.beginPath();
-  ctx.arc(800, 327, 219, 0, 7);
-  ctx.fill();
-  for (let n = 0; n < 42; n++) {
-    ctx.beginPath();
-    for (let x = 0; x <= 1600; x += 4) {
-      const y = 395 + Math.sin(x * 0.009 + n * 0.05) * 45 + 80 * Math.cos(x * 0.005) + n * 6;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(1600, 650);
-    ctx.lineTo(0, 650);
-    ctx.fillStyle = '#190c4a';
-    ctx.fill();
-    ctx.strokeStyle = 'hsl(' + (290 - n) + ',90%,' + (69 - n) + '%)';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-  }
-  ctx.fillStyle = 'white';
-  ctx.textAlign = 'center';
-  ctx.shadowColor = '#280039';
-  ctx.shadowBlur = 26;
-  ctx.font = 'italic bold 155px Georgia';
-  ctx.fillText('Ночной импульс', 800, 365);
-  ctx.font = 'bold 29px Arial';
-  ctx.fillText('Р И Т М     ×     L I V E', 800, 444);
   const texture = new T.CanvasTexture(screen);
   texture.colorSpace = T.SRGBColorSpace;
+  // Use the same concert artwork and type on the stage as on the poster.
+  const poster = new Image();
+  poster.src = '/static/impulse.webp';
+  Promise.allSettled([poster.decode(), document.fonts.load('700 175px Oswald', 'НОЧНОЙ ИМПУЛЬС')]).then(
+    () => {
+      ctx.fillStyle = '#101510';
+      ctx.fillRect(0, 0, screen.width, screen.height);
+      if (poster.naturalWidth) ctx.drawImage(poster, 0, 0, screen.width, screen.height);
+      ctx.transform(1, 0, -0.16, 1, 0, 0);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 175px Oswald, Arial';
+      ctx.fillText('НОЧНОЙ', 160, 292, 760);
+      ctx.fillText('ИМПУЛЬС', 160, 476, 860);
+      texture.needsUpdate = true;
+      dirty = true;
+      wake();
+    },
+  );
   mesh(new T.PlaneGeometry(13, 5.2), new T.MeshBasicMaterial({ map: texture }), 0, 3.35, -5.4);
   box(20, 1, 5, ink, 0, -0.03, -3.45);
   box(20, 0.045, 0.05, edge, 0, 0.44, -0.93);
-  box(20, 0.055, 0.05, blue, 0, 0.16, -0.93);
+  box(20, 0.055, 0.05, emerald, 0, 0.16, -0.93);
   box(28, 15, 0.2, ink, 0, 5, -5.7);
   box(22, 0.3, 25, ink, 0, -0.21, 5);
   // A small jazz ensemble on the stage.
@@ -157,11 +129,11 @@ export function createStage(canvas, choose, onHover, onFailure) {
     box(0.4, 14, 30, ink, side * 10, 5, 5);
     for (let i = 0; i < 21; i++) {
       box(0.45, 10, 0.6, trim, side * 9.9, 3, i - 5);
-      box(0.02, 0.045, 0.46, lilac, side * 9.65, 1 + i * 0.14, i - 5);
+      box(0.02, 0.045, 0.46, green, side * 9.65, 1 + i * 0.14, i - 5);
     }
     for (let i = 0; i < 9; i++) {
       const x = side * (6.7 + i * 0.32);
-      box(0.09, 5 - i * 0.24, 0.15, i % 2 ? blue : lilac, x, 3, -5.2);
+      box(0.09, 5 - i * 0.24, 0.15, i % 2 ? emerald : green, x, 3, -5.2);
     }
     for (let i = 0; i < 3; i++) {
       box(0.75, 0.62, 0.7, dark, side * 6.9, 0.8 + i * 0.62, -2.2);
@@ -174,7 +146,7 @@ export function createStage(canvas, choose, onHover, onFailure) {
         transparent: true,
         depthWrite: false,
         blending: T.AdditiveBlending,
-        uniforms: { tint: { value: new T.Color(i === 1 ? 0xff62b1 : 0x9784ff) } },
+        uniforms: { tint: { value: new T.Color(i === 1 ? 0xeafdf5 : 0x4afa92) } },
         vertexShader:
           'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader:
@@ -233,7 +205,7 @@ export function createStage(canvas, choose, onHover, onFailure) {
   const hits = batch(cube, ink),
     positions = [];
   hits.visible = false;
-  const floor = matte(0x171329);
+  const floor = matte(0x131714);
   const labelCanvas = document.createElement('canvas');
   labelCanvas.width = 1200;
   labelCanvas.height = 700;
@@ -241,6 +213,8 @@ export function createStage(canvas, choose, onHover, onFailure) {
   labels.font = 'bold 52px Arial';
   labels.textAlign = 'center';
   labels.fillStyle = '#ffffff';
+  labels.lineWidth = 6;
+  labels.strokeStyle = '#0a160f';
   const vertices = [],
     uv = [],
     indices = [];
@@ -248,10 +222,10 @@ export function createStage(canvas, choose, onHover, onFailure) {
     const z = 0.52 + row * 1.25,
       h = row * 0.22;
     box(20, h + 0.12, 1.25, floor, 0, h / 2 - 0.06, z);
-    box(1.08, 0.024, 0.04, lilac, 0, h + 0.016, z - 0.54);
+    box(1.08, 0.024, 0.04, green, 0, h + 0.016, z - 0.54);
     for (const side of [-1, 1]) {
       box(0.78, 0.024, 0.04, edge, side * 6.52, h + 0.016, z - 0.54);
-      box(0.065, 0.022, 1.25, blue, side * 7.18, h + 0.018, z);
+      box(0.065, 0.022, 1.25, emerald, side * 7.18, h + 0.018, z);
     }
     for (let col = 0; col < 10; col++) {
       const i = row * 10 + col,
@@ -264,6 +238,7 @@ export function createStage(canvas, choose, onHover, onFailure) {
       place(armrests, i * 2 + 1, x + 0.47, h + 0.655, z, 0.105, 0.19, 0.81);
       place(stripes, i, x, h + 1.27, z + 0.51, 0.56, 0.032, 0.024);
       place(hits, i, x, h + 1.01, z + 0.39, 1.04, 0.68, 0.17);
+      labels.strokeText(String(i + 1), col * 120 + 60, row * 70 + 54);
       labels.fillText(String(i + 1), col * 120 + 60, row * 70 + 54);
       for (const [u, v] of [
         [0, 0],
@@ -271,11 +246,7 @@ export function createStage(canvas, choose, onHover, onFailure) {
         [1, 1],
         [0, 1],
       ]) {
-        vertices.push(
-          x + (u - 0.5) * 0.65,
-          h + 1.06 + (v - 0.5) * 0.40,
-          z + 0.493 + (v - 0.5) * 0.05,
-        );
+        vertices.push(x + (u - 0.5) * 0.65, h + 1.06 + (v - 0.5) * 0.4, z + 0.493 + (v - 0.5) * 0.05);
         uv.push((col + u) / 10, 1 - (row + 1 - v) / 10);
       }
       const n = i * 4;
@@ -298,9 +269,9 @@ export function createStage(canvas, choose, onHover, onFailure) {
     0,
   );
 
-  const colors = [0x7051d9, 0x262638, 0xc8ff63, 0xb39bff].map((c) => new T.Color(c));
-  colors[2].multiplyScalar(2.7);
-  const piping = [0xbcafff, 0x484459, 0xf0ffb1, 0xffffff].map((c) => new T.Color(c));
+  const colors = [0x168549, 0x373938, 0xffffff, 0x59e890].map((c) => new T.Color(c));
+  colors[2].multiplyScalar(2.1);
+  const piping = [0x55e18b, 0x656565, 0xffffff, 0xafffc7].map((c) => new T.Color(c));
   let selected = null,
     hover = null,
     available = new Set(),
@@ -354,9 +325,7 @@ export function createStage(canvas, choose, onHover, onFailure) {
       destination.set(0, y, z);
       target.set(0, y - 19 * Math.sin(theta), z - 19 * Math.cos(theta));
       const nearest = (z - 12.36) * Math.cos(theta) + (y - 3.4) * Math.sin(theta);
-      fov = T.MathUtils.radToDeg(
-        Math.max((bottom - top) * 1.08, 2 * Math.atan(6.46 / (aspect * nearest))),
-      );
+      fov = T.MathUtils.radToDeg(Math.max((bottom - top) * 1.08, 2 * Math.atan(6.46 / (aspect * nearest))));
     }
     moving = true;
     if (initial) {
@@ -456,8 +425,7 @@ export function createStage(canvas, choose, onHover, onFailure) {
       camera.position.lerp(destination, k);
       focus.lerp(target, k);
       camera.fov += (fov - camera.fov) * k;
-      moving =
-        camera.position.distanceTo(destination) > 0.003 || Math.abs(camera.fov - fov) > 0.003;
+      moving = camera.position.distanceTo(destination) > 0.003 || Math.abs(camera.fov - fov) > 0.003;
     }
     camera.lookAt(focus);
     if (preview) {
@@ -467,9 +435,7 @@ export function createStage(canvas, choose, onHover, onFailure) {
     camera.updateProjectionMatrix();
     if (animateLights) elapsed += dt;
     for (const { b, i, side } of beams) {
-      dir
-        .set(side * (i * 2.4 + 2 * Math.sin(elapsed * 0.61 + i)), -0.1, 2 + i * 1.8)
-        .sub(b.position);
+      dir.set(side * (i * 2.4 + 2 * Math.sin(elapsed * 0.61 + i)), -0.1, 2 + i * 1.8).sub(b.position);
       if (i === 2) {
         const lamp = bounce[side < 0 ? 0 : 1];
         lamp.position.copy(b.position).add(dir);
